@@ -1,0 +1,34 @@
+---
+description: Synchronisation avec le vault Martin AI (note projet, registre des ports) — App Manon
+alwaysApply: true
+---
+
+# Synchronisation avec le vault Martin AI
+
+Le vault `C:\MartinAI\knowledge` est la source de vérité de Martin sur ses projets. Ce projet y est décrit ici :
+
+- Note projet : `C:\MartinAI\knowledge\projects\appli-soeur\index.md`
+- Registre des projets et des ports : `C:\MartinAI\knowledge\projects\registry.md`
+- Journal des commits : `C:\MartinAI\knowledge\projects\appli-soeur\devlog.md`, rempli automatiquement par le hook git `post-commit`. Ne pas l'éditer à la main.
+
+## Avant d'ajouter un service, un serveur ou un port
+
+1. Lire `registry.md` (tableau « Ports occupés » et « Plages réservées »).
+2. Choisir un port libre dans la plage du type de service ; ne jamais réutiliser un port déjà listé.
+3. Ajouter la ligne au registre dans la même session.
+
+## En fin de session (ou après un commit important, ou quand Martin dit « fin de session »)
+
+1. Réécrire la section `## État technique (au AAAA-MM-JJ)` de la note projet (la créer si absente) : ce qui fonctionne, ce qui est en cours, décisions techniques prises et pourquoi, prochaines étapes. 10 à 20 lignes, factuel. Mettre à jour `last_reviewed` dans le front matter.
+2. Si un port, un chemin, une commande de lancement ou le remote git a changé : mettre à jour `registry.md` (tableaux + section « Historique »).
+3. Décision structurante (choix d'architecture, abandon d'une piste) : créer `C:\MartinAI\knowledge\timeline\AAAA-MM-JJ_<sujet>.md` avec front matter (`title`, `status`, `created`, `tags`, `people`).
+4. Commiter uniquement le vault, sans toucher aux autres changements de `C:\MartinAI` :
+   `git -C C:\MartinAI add -- knowledge` puis
+   `git -C C:\MartinAI -c user.name="Martin Mancheron" -c user.email=martinmancheron113@gmail.com commit -m "vault: <projet> - <résumé>" -- knowledge`
+
+## Règles d'écriture dans le vault
+
+- Notes en français, dates absolues (2026-11-20), jamais « hier ».
+- Jamais de code, de données brutes, de secrets ni de contenu de `.env` dans le vault.
+- Ne modifier que la note projet, `registry.md`, `devlog.md` et un éventuel fichier `timeline/`. Ne pas toucher à `templates/`.
+- Si l'outil d'édition refuse un chemin hors du workspace, passer par le terminal.
