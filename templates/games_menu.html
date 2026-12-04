@@ -9,23 +9,23 @@
     <p class="page-subtitle">CHOISIS UN JEU</p>
 
     <div class="grid">
-        <a href="{{ url_for('puzzle_menu') }}" class="card-link">
+        <a href="{{ url_for('puzzle_menu') }}" class="card-link" data-log-id="jeu-puzzle">
             <span class="icon" style="font-size:4rem;">🧩</span>
             <span>PUZZLE</span>
         </a>
-        <a href="/games/voiture/index.html" class="card-link">
+        <a href="/games/voiture/index.html" class="card-link" data-log-id="jeu-voiture">
             <span class="icon" style="font-size:4rem;">🚗</span>
             <span>VOITURE</span>
         </a>
-        <a href="/games/chat/index.html" class="card-link">
+        <a href="/games/chat/index.html" class="card-link" data-log-id="jeu-chat">
             <span class="icon" style="font-size:4rem;">🐱</span>
             <span>CHAT</span>
         </a>
-        <a href="/games/ballons/index.html" class="card-link">
+        <a href="/games/ballons/index.html" class="card-link" data-log-id="jeu-ballons">
             <span class="icon" style="font-size:4rem;">🎈</span>
             <span>BALLONS</span>
         </a>
-        <a href="{{ url_for('jeux_bubble') }}" class="card-link">
+        <a href="{{ url_for('jeux_bubble') }}" class="card-link" data-log-id="jeu-bulles">
             <span class="icon" style="font-size:4rem;">🫧</span>
             <span>BULLES</span>
         </a>

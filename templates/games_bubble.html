@@ -4,6 +4,7 @@
 
 {% block nav %}Bulles{% endblock %}
 
+{% block game_name %}bulles{% endblock %}
 {% block home_url %}{{ url_for('jeux_menu') }}{% endblock %}
 {% block home_label %}JEUX{% endblock %}
 
@@ -49,7 +50,7 @@
 </div>
 
 <div class="bubble-wrap">
-  <canvas id="viewport" width="480" height="640"></canvas>
+  <canvas id="viewport" width="480" height="640" data-log-id="jeu-bulles-piste"></canvas>
 </div>
 
 <script>

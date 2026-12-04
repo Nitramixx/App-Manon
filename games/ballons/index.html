@@ -61,7 +61,7 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux">🏠</a>
+  <a id="home-btn" href="/jeux" data-log-id="jeu-ballons-accueil">🏠</a>
   <div id="hud">
     <span class="cur">⭐ <span id="score">0</span></span>
     <span class="best">🏆 <span id="best">0</span></span>
@@ -130,6 +130,7 @@
   function spawn() {
     const el = document.createElement("div");
     el.className = "balloon";
+    el.dataset.logId = "jeu-ballons-ballon";
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
     el.innerHTML = balloonSvg(color);
     const size = 100 + Math.random() * 50;
@@ -190,5 +191,6 @@
   setTimeout(spawn, 1200);
   requestAnimationFrame(loop);
   </script>
+<script src="/static/js/logger.js"></script>
 </body>
 </html>

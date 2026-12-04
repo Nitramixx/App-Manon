@@ -10,6 +10,12 @@ import datetime
 from PIL import Image
 import shutil
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
+except ImportError:
+    pass
+
 app = Flask(__name__)
 
 app.secret_key = 'manonapp' # Indispensable pour session
@@ -1910,6 +1916,9 @@ def puzzle_game(photo_id):
                            tile_w=tile_w,
                            tile_h=tile_h,
                            orientation=orientation)
+
+from blueprints.logger import logger_bp
+app.register_blueprint(logger_bp)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
