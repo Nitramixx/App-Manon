@@ -1918,7 +1918,9 @@ def puzzle_game(photo_id):
                            orientation=orientation)
 
 from blueprints.logger import logger_bp
+from blueprints.mots import mots_bp
 app.register_blueprint(logger_bp)
+app.register_blueprint(mots_bp)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Mots</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mots.css') }}">
+</head>
+<body data-game="mots">
+  <a class="home" href="{{ url_for('index') }}" data-log-id="mots-accueil">ACCUEIL</a>
+  <main class="stage">
+    <div class="picture" id="picture" data-log-id="mots-image" aria-hidden="true"></div>
+    <div class="model" id="model" hidden></div>
+    <div class="slots" id="slots"></div>
+    <div class="tools" id="tools"></div>
+    <div class="tiles" id="tiles"></div>
+  </main>
+  <div class="party" id="party" hidden>
+    <div class="party-card">
+      <div class="party-emoji" aria-hidden="true">🎉 ⭐ 🎉</div>
+      <div class="party-word" id="party-word"></div>
+      <div class="party-extra" id="party-extra"></div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/logger.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/mots.js') }}"></script>
+</body>
+</html>
