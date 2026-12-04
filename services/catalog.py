@@ -1,8 +1,9 @@
-"""Catalogue versionné des mots, des lettres et des phrases."""
+"""Mots de l'activité Écriture, lettres et phrases."""
 
 import json
 import re
 import unicodedata
+from urllib.parse import quote
 
 from config_ia import data_path
 
@@ -17,10 +18,40 @@ def shipped_words():
     return data if isinstance(data, list) else []
 
 
-def active_words(db):
-    if isinstance(db, dict) and isinstance(db.get("mots_words"), list):
-        return db["mots_words"]
-    return shipped_words()
+def _normalize(item):
+    mot = str(item.get("mot") or item.get("word") or "").strip().upper()
+    if not mot:
+        return None
+    tags = item.get("tags") if isinstance(item.get("tags"), list) else []
+    theme = item.get("theme") or (tags[0] if tags else "")
+    image = item.get("image")
+    if not image:
+        image = "/static/uploads/icones/" + quote(mot) + ".png"
+    return {"mot": mot, "image": image, "theme": theme, "tags": tags}
+
+
+def words_for(db, category="Tout"):
+    """Les mots déjà saisis dans Écriture. Le fichier de départ ne sert que s'il n'y en a aucun."""
+    writing = db.get("writing_words") if isinstance(db, dict) else None
+    if isinstance(writing, list) and writing:
+        pool = []
+        for item in writing:
+            word = _normalize(item)
+            if not word:
+                continue
+            if category and category != "Tout":
+                if category not in word["tags"] and category != word["theme"]:
+                    continue
+            pool.append(word)
+        if pool:
+            return pool
+        if category and category != "Tout":
+            return words_for(db, "Tout")
+    return [_normalize(item) for item in shipped_words() if _normalize(item)]
+
+
+def active_words(db, category="Tout"):
+    return words_for(db, category)
 
 
 def letter_pronunciations():

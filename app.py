@@ -460,42 +460,7 @@ def writing_menu():
 
 @app.route('/writing/game/<category>', methods=['GET'])
 def writing_game(category):
-    data = load_data()
-    all_words = data.get('writing_words', [])
-
-    # 1. Filtrage (Code existant)
-    if category == "Tout":
-        candidates = all_words
-    else:
-        candidates = [w for w in all_words if category in w.get('tags', [])]
-
-    if not candidates:
-        return "Aucun mot trouvé dans cette catégorie."
-
-    # 2. Choix du mot (Code existant)
-    last_id = session.get('last_word_id')
-    potential_words = [w for w in candidates if w['id'] != last_id]
-    if not potential_words:
-        potential_words = candidates
-
-    chosen_word = random.choice(potential_words)
-    session['last_word_id'] = chosen_word['id']
-    image_name = f"{chosen_word['word']}.png"
-
-    # --- AJOUT ICI : Récupération de la musique du thème ---
-    bg_music = None
-    if category != "Tout":
-        themes = data.get('writing_themes', [])
-        theme_obj = next((t for t in themes if t['name'] == category), None)
-        bg_music = theme_obj.get('music') if theme_obj else None
-
-    return render_template(
-        'writing_game.html', 
-        category=category, 
-        word_obj=chosen_word,
-        image_name=image_name,
-        bg_music=bg_music  # On passe la variable au template
-    )
+    return render_template('writing_play.html', category=category)
 
 # --- API POUR OBTENIR LE PROCHAIN MOT SANS RECHARGER LA PAGE ---
 @app.route('/api/writing/next/<category>')

@@ -3,13 +3,14 @@
 {% block title %}Écriture - Jeux Manon{% endblock %}
 
 {% block nav %}ECRITURE{% endblock %}
+{% block game_name %}ecriture{% endblock %}
 
 {% block content %}
     <h1 class="page-title">CHOISIS TON THEME !</h1>
     <p class="page-subtitle">ECRITURE</p>
 
     <div class="theme-grid">
-        <a href="{{ url_for('writing_game', category='Tout') }}" class="theme-card">
+        <a href="{{ url_for('writing_game', category='Tout') }}" class="theme-card" data-log-id="ecriture-tout">
             <div class="theme-image-box">
                 <img src="{{ url_for('static', filename='uploads/icones/theme_princesse.png') }}" alt="Tout">
             </div>
@@ -17,7 +18,7 @@
         </a>
 
         {% for theme in themes %}
-            <a href="{{ url_for('writing_game', category=theme.name) }}" class="theme-card">
+            <a href="{{ url_for('writing_game', category=theme.name) }}" class="theme-card" data-log-id="ecriture-{{ theme.name }}">
                 <div class="theme-image-box">
                     <img src="{{ url_for('static', filename='uploads/themes/' + theme.img) }}" 
                          alt="{{ theme.name }}"

@@ -20,7 +20,7 @@ def test_results_adapt_without_touching_the_real_database(tmp_path, monkeypatch)
 
     response = None
     for _ in range(10):
-        response = client.post("/mots/api/resultat", json={
+        response = client.post("/writing/api/resultat/Tout", json={
             "mot": "CHAT",
             "erreurs": 0,
             "aide": False,
@@ -42,6 +42,22 @@ def test_results_adapt_without_touching_the_real_database(tmp_path, monkeypatch)
     assert list(tmp_path.glob("*.tmp")) == []
 
 
+def test_writing_theme_uses_only_its_words(tmp_path, monkeypatch):
+    target = tmp_path / "database.json"
+    target.write_text(json.dumps({"writing_words": [
+        {"word": "DRAGON", "tags": ["Chateau"]},
+        {"word": "CHAT", "tags": ["NATURE"]},
+    ]}), encoding="utf-8")
+    monkeypatch.setenv("MANON_DATABASE", str(target))
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(mots_bp)
+    client = app.test_client()
+    tour = client.get("/writing/api/tour/Chateau").get_json()
+    assert tour["mot"] == "DRAGON"
+    assert tour["image"].endswith("DRAGON.png")
+
+
 def test_invalid_result_still_returns_a_playable_tour(tmp_path, monkeypatch):
     target = tmp_path / "database.json"
     target.write_text("{}", encoding="utf-8")
@@ -50,7 +66,7 @@ def test_invalid_result_still_returns_a_playable_tour(tmp_path, monkeypatch):
     app.config["TESTING"] = True
     app.register_blueprint(mots_bp)
     client = app.test_client()
-    response = client.post("/mots/api/resultat", json={"mot": "", "erreurs": "non", "aide": "oui"})
+    response = client.post("/writing/api/resultat/Tout", json={"mot": "", "erreurs": "non", "aide": "oui"})
     assert response.status_code == 200
     tour = response.get_json()["tour"]
     assert tour["letters"]

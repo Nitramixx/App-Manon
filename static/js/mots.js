@@ -1,4 +1,5 @@
 (function () {
+  var category = document.body.getAttribute("data-category") || "Tout";
   var tour = null;
   var index = 0;
   var erreurs = 0;
@@ -126,6 +127,9 @@
       var img = document.createElement("img");
       img.src = src;
       img.alt = "";
+      img.onerror = function () {
+        picture.textContent = "⭐";
+      };
       picture.appendChild(img);
     } else {
       picture.textContent = image;
@@ -271,7 +275,7 @@
     playWord();
     setTimeout(function () { playPhrase(encouragement()); }, 700);
 
-    fetch("/mots/api/resultat", {
+    fetch("/writing/api/resultat/" + encodeURIComponent(category), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -287,7 +291,7 @@
       }
       setTimeout(function () { startTour(body && body.tour); }, 2300);
     }).catch(function () {
-      fetch("/mots/api/tour").then(function (res) { return res.json(); }).then(function (next) {
+      fetch("/writing/api/tour/" + encodeURIComponent(category)).then(function (res) { return res.json(); }).then(function (next) {
         setTimeout(function () { startTour(next); }, 2300);
       }).catch(function () {
         setTimeout(function () { busy = false; party.hidden = true; }, 2300);
@@ -313,7 +317,7 @@
     greet();
   }
 
-  fetch("/mots/api/tour")
+  fetch("/writing/api/tour/" + encodeURIComponent(category))
     .then(function (res) { return res.json(); })
     .then(startTour)
     .catch(function () {});

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Mots</title>
+  <title>Écriture</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/mots.css') }}">
 </head>
-<body data-game="mots">
-  <a class="home" href="{{ url_for('index') }}" data-log-id="mots-accueil">ACCUEIL</a>
+<body data-game="ecriture" data-category="{{ category }}">
+  <a class="home" href="{{ url_for('writing_menu') }}" data-log-id="ecriture-accueil">ACCUEIL</a>
   <main class="stage">
-    <div class="picture" id="picture" data-log-id="mots-image" aria-hidden="true"></div>
+    <div class="picture" id="picture" data-log-id="ecriture-image" aria-hidden="true"></div>
     <div class="model" id="model" hidden></div>
     <div class="slots" id="slots"></div>
     <div class="tools" id="tools"></div>

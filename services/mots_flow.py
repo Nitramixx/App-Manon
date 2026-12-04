@@ -6,11 +6,11 @@ from datetime import datetime
 from config_ia import PALIER_ORDER, PALIERS, RECENT_WORDS
 from services.audio_catalog import active_slug, resolve_audio
 from services.catalog import (
-    active_words,
     eligible_words,
     letter_pronunciations,
     phrases,
     word_slug,
+    words_for,
 )
 from services.mots_board import build_positions
 from services.progression import Attempt, next_state, word_succeeded
@@ -54,11 +54,11 @@ def _audio(mot, letters, slug):
     }
 
 
-def build_tour(db, rng=None):
+def build_tour(db, category="Tout", rng=None):
     rng = rng or random.Random()
     state = mots_state(db)
     cfg = PALIERS[state["palier"]]
-    pool = eligible_words(active_words(db), cfg["niveau"])
+    pool = eligible_words(words_for(db, category), cfg["niveau"])
     fresh = [item for item in pool if item["mot"] != state["last_mot"]] or pool
     word = rng.choice(fresh)
     letters = list(word["mot"])
@@ -85,7 +85,7 @@ def _attempts(window):
     return attempts
 
 
-def apply_result(mot, erreurs, aide, duree):
+def apply_result(mot, erreurs, aide, duree, category="Tout"):
     """Enregistre le mot terminé et renvoie le tour suivant."""
     mot = str(mot or "").strip().upper()
     try:
@@ -98,7 +98,7 @@ def apply_result(mot, erreurs, aide, duree):
     except (TypeError, ValueError):
         duree = 0
     duree = max(0, min(duree, 3600))
-    known = {item["mot"] for item in eligible_words(active_words(load_db()), 3)}
+    known = {item["mot"] for item in eligible_words(words_for(load_db(), "Tout"), 3)}
     promoted = False
 
     def mutate(db):
@@ -133,5 +133,5 @@ def apply_result(mot, erreurs, aide, duree):
         db["mots"] = state
 
     update_db(mutate)
-    tour = build_tour(load_db())
+    tour = build_tour(load_db(), category)
     return {"ok": True, "promoted": promoted, "tour": tour}

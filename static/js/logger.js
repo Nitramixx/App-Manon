@@ -33,7 +33,7 @@
       if (match) return decodeURIComponent(match[1]);
       var marked = document.body && document.body.getAttribute("data-game");
       if (marked) return marked;
-      if (path.indexOf("/mots") === 0) return "mots";
+      if (path.indexOf("/writing") === 0) return "ecriture";
       return "";
     } catch (e) {
       return "";
