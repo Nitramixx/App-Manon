@@ -24,13 +24,13 @@
       display: flex; align-items: center; justify-content: center;
       text-decoration: none; font-size: 2rem;
     }
-    #room {
-      position: absolute; inset: 0 0 160px 0;
-      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath fill='%23ffe4c4' stroke='%23333' stroke-width='2' d='M16 28V12a3 3 0 0 1 6 0v10m0-8a3 3 0 0 1 6 0v10m0-6a3 3 0 0 1 6 0v8m0-4a3 3 0 0 1 6 0v10c0 7-5 12-12 12h-2c-7 0-14-4-14-12v-8a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") 8 4, grab;
-    }
-    #room:active { cursor: grabbing; }
-    body {
-      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath fill='%23ffe4c4' stroke='%23333' stroke-width='2' d='M16 28V12a3 3 0 0 1 6 0v10m0-8a3 3 0 0 1 6 0v10m0-6a3 3 0 0 1 6 0v8m0-4a3 3 0 0 1 6 0v10c0 7-5 12-12 12h-2c-7 0-14-4-14-12v-8a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") 8 4, pointer;
+    #room { position: absolute; inset: 0; }
+    body, #room { cursor: none; }
+    #hand {
+      position: fixed; z-index: 30; width: 84px; height: 84px;
+      margin-left: -18px; margin-top: -10px;
+      pointer-events: none; font-size: 4.2rem; line-height: 1;
+      filter: drop-shadow(0 6px 6px rgba(0,0,0,.25));
     }
     #room::before {
       content: "";
@@ -65,15 +65,14 @@
     }
     .gauge .ico { position: relative; z-index: 1; }
     #care {
-      position: fixed; bottom: 0; left: 0; right: 0; height: 150px;
-      display: flex; justify-content: center; gap: 18px; padding: 16px;
-      background: linear-gradient(180deg, transparent, rgba(255,255,255,.7));
-      z-index: 40;
+      position: fixed; z-index: 45;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+      width: 212px; pointer-events: none;
     }
     .care-btn {
-      width: 110px; height: 110px; border-radius: 50%;
+      width: 100px; height: 100px; border-radius: 50%;
       border: 5px solid #fff; background: var(--pink);
-      font-size: 3rem; cursor: pointer;
+      font-size: 2.7rem; cursor: pointer; pointer-events: auto;
       box-shadow: 0 6px 0 #f9a8b4, 0 8px 18px rgba(0,0,0,.15);
       transition: transform .15s;
     }
@@ -103,6 +102,7 @@
     <div class="gauge" title="câlin"><div class="fill" id="g-pet" style="height:80%"></div><span class="ico">✋</span></div>
   </div>
   <div id="room"></div>
+  <div id="hand" aria-hidden="true">✋</div>
   <div id="care">
     <button type="button" class="care-btn" data-act="feed" aria-label="Nourrir">🥣</button>
     <button type="button" class="care-btn play" data-act="play" aria-label="Jouer">🎾</button>
@@ -114,10 +114,6 @@
   <script>
   // Adapted from adryd325/oneko.js (MIT) — scaled for Manon care room
   (function onekoManon() {
-    const isReducedMotion =
-      window.matchMedia(`(prefers-reduced-motion: reduce)`).matches === true;
-    if (isReducedMotion) return;
-
     const SCALE = 3; // 32 -> 96
     const nekoEl = document.createElement("div");
     let nekoPosX = window.innerWidth / 2;
@@ -129,7 +125,7 @@
     let idleAnimation = null;
     let idleAnimationFrame = 0;
     let forceIdle = null; // care animation override
-    const nekoSpeed = 12;
+    const nekoSpeed = 18;
     const spriteSets = {
       idle: [[-3, -3]],
       alert: [[-7, -3]],
@@ -161,19 +157,24 @@
       nekoEl.style.top = `${nekoPosY - 16 * SCALE}px`;
       document.getElementById("room").appendChild(nekoEl);
 
-      const room = document.getElementById("room");
-      room.addEventListener("mousemove", (e) => {
-        mousePosX = e.clientX;
-        mousePosY = e.clientY;
+      const hand = document.getElementById("hand");
+      function overUi(target) {
+        return target && target.closest && target.closest("#care, #home-btn, #gauges");
+      }
+      function setHand(x, y) {
+        mousePosX = x;
+        mousePosY = y;
+        hand.style.left = x + "px";
+        hand.style.top = y + "px";
+      }
+      setHand(nekoPosX + 150, nekoPosY - 30);
+      document.addEventListener("pointermove", (e) => {
+        if (overUi(e.target)) return;
+        setHand(e.clientX, e.clientY);
       });
-      room.addEventListener("touchmove", (e) => {
-        if (!e.touches[0]) return;
-        mousePosX = e.touches[0].clientX;
-        mousePosY = e.touches[0].clientY;
-      }, { passive: true });
-      room.addEventListener("click", (e) => {
-        mousePosX = e.clientX;
-        mousePosY = e.clientY;
+      document.addEventListener("pointerdown", (e) => {
+        if (overUi(e.target)) return;
+        setHand(e.clientX, e.clientY);
       });
 
       window.requestAnimationFrame(onAnimationFrame);
@@ -195,6 +196,7 @@
         lastFrameTimestamp = timestamp;
         frame();
       }
+      placeCare();
       window.requestAnimationFrame(onAnimationFrame);
     }
 
@@ -271,11 +273,25 @@
 
       nekoPosX -= (diffX / distance) * nekoSpeed;
       nekoPosY -= (diffY / distance) * nekoSpeed;
-      const maxY = window.innerHeight - 160 - half;
+      const maxY = window.innerHeight - half - 8;
       nekoPosX = Math.min(Math.max(half, nekoPosX), window.innerWidth - half);
-      nekoPosY = Math.min(Math.max(half + 20, nekoPosY), maxY);
+      nekoPosY = Math.min(Math.max(half + 8, nekoPosY), maxY);
       nekoEl.style.left = `${nekoPosX - half}px`;
       nekoEl.style.top = `${nekoPosY - half}px`;
+    }
+
+    function placeCare() {
+      const care = document.getElementById("care");
+      if (!care) return;
+      const w = 212;
+      const h = 212;
+      let x = nekoPosX - w / 2;
+      let y = nekoPosY + 58;
+      if (y + h > window.innerHeight - 8) y = nekoPosY - h - 70;
+      x = Math.max(96, Math.min(window.innerWidth - w - 8, x));
+      y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
+      care.style.left = x + "px";
+      care.style.top = y + "px";
     }
 
     init();

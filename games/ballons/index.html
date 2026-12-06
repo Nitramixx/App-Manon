@@ -50,7 +50,33 @@
     }
     .balloon:active { transform: scale(1.08); }
     .balloon svg { width: 100%; height: 100%; display: block; pointer-events: none; }
-    #fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    #ceiling {
+      position: absolute; top: 0; left: 0; right: 0; height: 78px; z-index: 6;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(239,68,68,.72), rgba(254,202,202,.28));
+      border-bottom: 7px dashed #b91c1c;
+      animation: ceilingPulse 1.3s ease-in-out infinite;
+    }
+    #ceiling.near { animation-duration: .55s; }
+    #ceiling.hit { background: rgba(239,68,68,.88); }
+    #ceiling .hint {
+      position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px;
+      background: #fff; border: 4px solid #ef4444; border-radius: 18px;
+      padding: 4px 12px; font-size: 2rem; line-height: 1;
+      box-shadow: 0 4px 0 #fecaca;
+    }
+    #ceiling .stop {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: #ef4444; color: #fff; display: flex;
+      align-items: center; justify-content: center; font-size: 2rem;
+    }
+    @keyframes ceilingPulse {
+      from { filter: brightness(1); }
+      to { filter: brightness(1.18); }
+    }
+    #fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
+    .balloon { z-index: 2; }
     .confetti {
       position: absolute; width: 12px; height: 12px; border-radius: 2px;
       animation: confetti 700ms ease-out forwards;
@@ -68,6 +94,9 @@
   </div>
   <div id="stage-wrap">
     <div id="stage">
+      <div id="ceiling" aria-hidden="true">
+        <div class="hint"><span>🎈</span><span class="stop">✋</span></div>
+      </div>
       <div id="fx"></div>
     </div>
   </div>
@@ -83,9 +112,10 @@
   try { best = parseInt(localStorage.getItem("manon_ballons_best") || "0", 10) || 0; } catch (e) {}
   document.getElementById("best").textContent = String(best);
 
+  const CEILING = 78;
+
   function speedFactor() {
-    // Accélération progressive douce
-    return Math.min(2.4, 1 + popped * 0.06);
+    return Math.min(1.35, 1 + popped * 0.02);
   }
 
   function balloonSvg(color) {
@@ -95,6 +125,20 @@
       <path d="M32 60 L28 66 L36 66 Z" fill="${color}"/>
       <path d="M32 66 Q30 72 32 78" stroke="#666" stroke-width="2" fill="none"/>
     </svg>`;
+  }
+
+  function beepLow() {
+    try {
+      const ctx = window.__a || (window.__a = new (window.AudioContext || window.webkitAudioContext)());
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = 140;
+      g.gain.value = 0.06;
+      o.connect(g); g.connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.12);
+    } catch (e) {}
   }
 
   function beep() {
@@ -138,9 +182,9 @@
     const maxX = Math.max(20, stage.clientWidth - size - 10);
     el.style.left = (10 + Math.random() * maxX) + "px";
     el.style.top = (stage.clientHeight + 10) + "px";
-    const base = 0.35 + Math.random() * 0.35;
+    const base = 0.14 + Math.random() * 0.08;
     el._vy = -base * speedFactor();
-    el._vx = (Math.random() - 0.5) * 0.25 * speedFactor();
+    el._vx = (Math.random() - 0.5) * 0.08;
     el._color = color;
 
     el.addEventListener("pointerdown", (e) => {
@@ -168,21 +212,31 @@
   let lastSpawn = 0;
   function loop(ts) {
     if (!lastSpawn) lastSpawn = ts;
-    const spawnEvery = Math.max(700, 1800 / speedFactor());
-    if (ts - lastSpawn > spawnEvery && balloons.size < 7) {
+    const spawnEvery = Math.max(1600, 2800 / speedFactor());
+    if (ts - lastSpawn > spawnEvery && balloons.size < 5) {
       spawn();
       lastSpawn = ts;
     }
+    const ceiling = document.getElementById("ceiling");
+    let anyClose = false;
     balloons.forEach((el) => {
       const top = parseFloat(el.style.top) + el._vy;
       const left = parseFloat(el.style.left) + el._vx;
       el.style.top = top + "px";
       el.style.left = Math.min(Math.max(-20, left), stage.clientWidth - 40) + "px";
+      if (top < CEILING + 170) anyClose = true;
+      if (top < CEILING - 10 && !el._warned) {
+        el._warned = true;
+        ceiling.classList.add("hit");
+        beepLow();
+        setTimeout(() => ceiling.classList.remove("hit"), 420);
+      }
       if (top < -180) {
         balloons.delete(el);
         el.remove();
       }
     });
+    ceiling.classList.toggle("near", anyClose);
     requestAnimationFrame(loop);
   }
 

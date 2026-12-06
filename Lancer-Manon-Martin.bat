@@ -1,50 +1,79 @@
 @echo off
+setlocal
 chcp 65001 >nul
-title App Manon - Martin
+title App Manon
 cd /d "%~dp0"
 
-:: Lanceur MARTIN : ne deconnecte JAMAIS la session Windows
-:: Libere le port 5000 si un ancien serveur traine
+:: Lanceur MARTIN : ne deconnecte JAMAIS la session Windows.
 
 if not exist "%~dp0app.py" (
-    echo [ERREUR] app.py introuvable. Place ce .bat a cote de app.py.
+    echo [ERREUR] app.py introuvable.
     pause
     exit /b 1
 )
 
-echo [1/4] Python...
-python --version >nul 2>&1
+set "PY=C:\Windows\py.exe"
+if not exist "%PY%" (
+    echo [ERREUR] Python introuvable. Installe Python, puis relance.
+    pause
+    exit /b 1
+)
+
+echo [1/3] Python...
+"%PY%" -3 --version
 if errorlevel 1 (
-    echo [ERREUR] Python introuvable.
+    echo [ERREUR] Python ne demarre pas.
     pause
     exit /b 1
 )
 
-echo [2/4] Modules...
-python -m pip install Flask Pillow Werkzeug >nul 2>&1
+echo [2/3] Serveur...
+"%PY%" -3 -m pip install Flask Pillow Werkzeug >nul 2>&1
 
-echo [3/4] Liberation port 5000 + serveur...
 for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":5000" ^| findstr "LISTENING"') do (
     taskkill /PID %%P /F >nul 2>&1
 )
 timeout /t 1 /nobreak >nul
-start "Serveur_Manon" /min python app.py
-timeout /t 4 /nobreak >nul
 
-set "CHROME="
-if exist "C:\Program Files\Google\Chrome\Application\chrome.exe" set "CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe"
-if exist "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" set "CHROME=C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
-if "%CHROME%"=="" (
-    echo [ERREUR] Chrome introuvable. Ouvre http://127.0.0.1:5000
-    start http://127.0.0.1:5000
+set "LOG=%TEMP%\manon-serveur.log"
+if exist "%LOG%" del /f /q "%LOG%" >nul 2>&1
+start "Serveur_Manon" /min /D "%~dp0" cmd /c "set MANON_DEBUG=0& "%PY%" -3 "%~dp0app.py" 1>"%LOG%" 2>&1"
+
+set /a N=0
+:waitloop
+set /a N+=1
+"%PY%" -3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=2)" >nul 2>&1
+if not errorlevel 1 goto ready
+if %N% GEQ 25 goto serverfail
+timeout /t 1 /nobreak >nul
+goto waitloop
+
+:serverfail
+echo.
+echo [ERREUR] Le serveur n'a pas demarre.
+echo -----
+if exist "%LOG%" type "%LOG%"
+echo -----
+pause
+goto cleanup
+
+:ready
+echo [3/3] Chrome...
+set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+if not exist "%CHROME%" (
+    echo Chrome introuvable. Ouverture du navigateur par defaut.
+    start "" http://127.0.0.1:5000
     pause
-    goto :cleanup
+    goto cleanup
 )
 
-echo [4/4] Chrome kiosk...
-start "" /wait "%CHROME%" --kiosk --user-data-dir="%TEMP%\profil_manon_martin" http://127.0.0.1:5000
+start "" /wait "%CHROME%" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --user-data-dir="%TEMP%\profil_manon_martin" "http://127.0.0.1:5000"
 
 :cleanup
-echo Fermeture serveur (session Windows conservee)...
-taskkill /FI "WINDOWTITLE eq Serveur_Manon*" /F >nul 2>&1
+echo Fermeture du serveur. La session Windows reste ouverte.
+for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":5000" ^| findstr "LISTENING"') do (
+    taskkill /PID %%P /F >nul 2>&1
+)
+endlocal
 exit /b 0

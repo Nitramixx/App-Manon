@@ -1912,4 +1912,5 @@ def puzzle_game(photo_id):
                            orientation=orientation)
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    dev = os.environ.get('MANON_DEBUG', '1') != '0'
+    app.run(host='127.0.0.1', port=5000, debug=dev, use_reloader=dev)

@@ -34,39 +34,23 @@
       background: #fbc4cb; box-shadow: 0 6px 0 #f9a8b4; cursor: pointer;
       -webkit-user-select: none; user-select: none; touch-action: none;
     }
-    .steer.gas {
-      background: #86efac; box-shadow: 0 6px 0 #4ade80; flex: 1.2;
-    }
     .steer:active, .steer.pressed { transform: translateY(4px); box-shadow: 0 2px 0 #f9a8b4; background: #f9a8b4; }
-    .steer.gas:active, .steer.gas.pressed { box-shadow: 0 2px 0 #4ade80; background: #4ade80; }
-    #help {
-      position: fixed; inset: 0; z-index: 80; background: rgba(255,255,255,.55);
-      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 170px;
-      pointer-events: none; transition: opacity .6s;
-    }
-    #help.hide { opacity: 0; }
-    .help-arrows { display:flex; gap: 24px; font-size: 4rem; animation: pulse 1s infinite alternate; }
-    .help-arrows span {
-      background: #bae6fd; border-radius: 20px; padding: 10px 24px;
-      box-shadow: 0 6px 16px rgba(0,0,0,.15);
-    }
-    .help-arrows span.gas-hint { background: #86efac; }
-    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+    #pad.hint .steer { animation: pulse 0.8s infinite alternate; }
+    #score-hud .cur { color: #ca8a04; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
   </style>
 </head>
 <body>
   <a id="home-btn" href="/jeux" title="Jeux">🏠</a>
   <div id="score-hud">
-    <span class="cur">⭐ <span id="score-value">0</span></span>
+    <span class="cur">🪙 <span id="score-value">0</span></span>
     <span class="best">🏆 <span id="best-value">0</span></span>
   </div>
-  <div id="help"><div class="help-arrows"><span>◀</span><span class="gas-hint">▲</span><span>▶</span></div></div>
   <div id="racer">
     <canvas id="canvas"></canvas>
   </div>
-  <div id="pad">
+  <div id="pad" class="hint">
     <button type="button" class="steer" id="btn-left" aria-label="Gauche">◀</button>
-    <button type="button" class="steer gas" id="btn-gas" aria-label="Avancer">▲</button>
     <button type="button" class="steer" id="btn-right" aria-label="Droite">▶</button>
   </div>
   <div id="fps" style="display:none"></div>
@@ -79,7 +63,7 @@
     var step           = 1/fps;                   // how long is each frame (in seconds)
     var width          = 1024;                    // logical canvas width
     var height         = 768;                     // logical canvas height
-    var centrifugal    = 0.3;                     // centrifugal force multiplier when going around curves
+    var centrifugal    = 0;                       // la route ne déplace pas la voiture toute seule
     var offRoadDecel   = 0.99;                    // speed multiplier when off road (e.g. you lose 2% speed each update frame)
     var skySpeed       = 0.001;                   // background sky layer scroll speed when going around curve (or up hill)
     var hillSpeed      = 0.002;                   // background hill layer scroll speed when going around curve (or up hill)
@@ -109,13 +93,14 @@
     var fogDensity     = 5;                       // exponential fog density
     var position       = 0;                       // current camera Z position (add playerZ to get player's absolute Z position)
     var speed          = 0;                       // current speed
+    var driveSeconds   = 0;                       // temps de route, pour accélérer tout doucement
     var maxSpeed       = segmentLength/step;      // top speed (ensure we can't move more than 1 segment in a single frame to make collision detection easier)
     var accel          =  maxSpeed/5;             // acceleration rate - tuned until it 'felt' right
     var breaking       = -maxSpeed;               // deceleration rate when braking
     var decel          = -maxSpeed/5;             // 'natural' deceleration rate when neither accelerating, nor braking
     var offRoadDecel   = -maxSpeed/2;             // off road deceleration is somewhere in between
     var offRoadLimit   =  maxSpeed/4;             // limit when off road deceleration no longer applies (e.g. you can always go at least this speed even when off road)
-    var totalCars      = 40;                     // total number of cars on the road
+    var totalCars      = 0;                      // pas d'autres voitures : seulement les pièces
     var currentLapTime = 0;                       // current lap time
     var lastLapTime    = null;                    // last lap time
 
@@ -125,7 +110,7 @@
     var keySlower      = false;
     var driveScore     = 0;
     var bestDriveScore = 0;
-    try { bestDriveScore = parseInt(localStorage.getItem('manon_voiture_best') || '0', 10) || 0; } catch (e) {}
+    try { bestDriveScore = parseInt(localStorage.getItem('manon_voiture_coins') || '0', 10) || 0; } catch (e) {}
     var scoreEl = document.getElementById('score-value');
     var bestEl  = document.getElementById('best-value');
     if (bestEl) bestEl.textContent = String(bestDriveScore);
@@ -138,7 +123,7 @@
       if (driveScore > bestDriveScore) {
         bestDriveScore = driveScore;
         if (bestEl) bestEl.textContent = String(bestDriveScore);
-        try { localStorage.setItem('manon_voiture_best', String(bestDriveScore)); } catch (e) {}
+        try { localStorage.setItem('manon_voiture_coins', String(bestDriveScore)); } catch (e) {}
         if (bestSaveTimer) clearTimeout(bestSaveTimer);
         bestSaveTimer = setTimeout(function() {
           if (bestDriveScore <= lastBestSaved) return;
@@ -171,31 +156,23 @@
       var playerSegment = findSegment(position+playerZ);
       var playerW       = SPRITES.PLAYER_STRAIGHT.w * SPRITES.SCALE;
       var speedPercent  = speed/maxSpeed;
-      var dx            = dt * 2 * speedPercent; // at top speed, should be able to cross from left to right (-1 to 1) in 1 second
+      var dx            = dt * 1.35; // gauche / droite toujours aussi nettes, même au ralenti
       var startPosition = position;
 
       updateCars(dt, playerSegment, playerW);
 
       position = Util.increase(position, dt * speed, trackLength);
-
-      // Score = distance parcourue (points proportionnels à la vitesse)
-      if (speed > 0) {
-        bumpDriveScore(Math.max(0, Math.round((dt * speed) / 200)));
-      }
+      if (position < startPosition) restoreCoins();
 
       if (keyLeft)
         playerX = playerX - dx;
       else if (keyRight)
         playerX = playerX + dx;
 
-      playerX = playerX - (dx * speedPercent * playerSegment.curve * centrifugal);
-
-      if (keyFaster)
-        speed = Util.accelerate(speed, accel, dt);
-      else if (keySlower)
-        speed = Util.accelerate(speed, breaking, dt);
-      else
-        speed = Util.accelerate(speed, decel, dt);
+      driveSeconds += dt;
+      var cruise = Math.min(maxSpeed * 0.28, maxSpeed * 0.13 + driveSeconds * maxSpeed * 0.008);
+      if (speed < cruise)
+        speed = Math.min(cruise, speed + accel * 0.4 * dt);
 
 
       if ((playerX < -1) || (playerX > 1)) {
@@ -228,8 +205,10 @@
         }
       }
 
-      playerX = Util.limit(playerX, -3, 3);     // dont ever let it go too far out of bounds
-      speed   = Util.limit(speed, 0, maxSpeed); // or exceed maxSpeed
+      playerX = Util.limit(playerX, -2.2, 2.2);
+      if (speed < cruise * 0.85) speed = cruise * 0.85;
+      speed   = Util.limit(speed, 0, maxSpeed * 0.30);
+      collectCoins(playerSegment, playerW);
 
       skyOffset  = Util.increase(skyOffset,  skySpeed  * playerSegment.curve * (position-startPosition)/segmentLength, 1);
       hillOffset = Util.increase(hillOffset, hillSpeed * playerSegment.curve * (position-startPosition)/segmentLength, 1);
@@ -423,6 +402,11 @@
           Render.sprite(ctx, width, height, resolution, roadWidth, sprites, sprite.source, spriteScale, spriteX, spriteY, (sprite.offset < 0 ? -1 : 0), -1, segment.clip);
         }
 
+        if (segment.coins) {
+          for (i = 0 ; i < segment.coins.length ; i++)
+            drawRoadCoin(ctx, segment, segment.coins[i]);
+        }
+
         if (segment == playerSegment) {
           Render.player(ctx, width, height, resolution, roadWidth, sprites, speed/maxSpeed,
                         cameraDepth/playerZ,
@@ -451,8 +435,9 @@
              p1: { world: { y: lastY(), z:  n   *segmentLength }, camera: {}, screen: {} },
              p2: { world: { y: y,       z: (n+1)*segmentLength }, camera: {}, screen: {} },
           curve: curve,
-        sprites: [],
+          sprites: [],
            cars: [],
+          coins: [],
           color: Math.floor(n/rumbleLength)%2 ? COLORS.DARK : COLORS.LIGHT
       });
     }
@@ -535,27 +520,16 @@
     function resetRoad() {
       segments = [];
 
-      addStraight(ROAD.LENGTH.SHORT);
-      addLowRollingHills();
-      addSCurves();
-      addCurve(ROAD.LENGTH.MEDIUM, ROAD.CURVE.MEDIUM, ROAD.HILL.LOW);
-      addBumps();
-      addLowRollingHills();
-      addCurve(ROAD.LENGTH.LONG*2, ROAD.CURVE.MEDIUM, ROAD.HILL.MEDIUM);
-      addStraight();
-      addHill(ROAD.LENGTH.MEDIUM, ROAD.HILL.HIGH);
-      addSCurves();
-      addCurve(ROAD.LENGTH.LONG, -ROAD.CURVE.MEDIUM, ROAD.HILL.NONE);
-      addHill(ROAD.LENGTH.LONG, ROAD.HILL.HIGH);
-      addCurve(ROAD.LENGTH.LONG, ROAD.CURVE.MEDIUM, -ROAD.HILL.LOW);
-      addBumps();
-      addHill(ROAD.LENGTH.LONG, -ROAD.HILL.MEDIUM);
-      addStraight();
-      addSCurves();
-      addDownhillToEnd();
+      addStraight(ROAD.LENGTH.LONG);
+      addStraight(ROAD.LENGTH.LONG);
+      addStraight(ROAD.LENGTH.LONG);
+      addStraight(ROAD.LENGTH.LONG);
+      addStraight(ROAD.LENGTH.LONG);
+      addStraight(ROAD.LENGTH.LONG);
 
       resetSprites();
       resetCars();
+      resetCoins();
 
       segments[findSegment(playerZ).index + 2].color = COLORS.START;
       segments[findSegment(playerZ).index + 3].color = COLORS.START;
@@ -610,6 +584,66 @@
           
       }
 
+    }
+
+    function resetCoins() {
+      var pattern = [-0.58, 0.58, -0.22, 0.64, -0.64, 0.18, 0, -0.48, 0.5];
+      var k = 0;
+      for (var n = 16; n < segments.length - 6; n += 12) {
+        segments[n].coins.push({ offset: pattern[k % pattern.length], taken: false });
+        k++;
+      }
+    }
+
+    function restoreCoins() {
+      for (var i = 0; i < segments.length; i++) {
+        var list = segments[i].coins || [];
+        for (var j = 0; j < list.length; j++) list[j].taken = false;
+      }
+    }
+
+    function collectCoins(segment, width) {
+      if (!segment) return;
+      var prev = segments[(segment.index + segments.length - 1) % segments.length];
+      var lists = [segment.coins, prev.coins];
+      var coinW = 0.42;
+      for (var s = 0; s < lists.length; s++) {
+        var list = lists[s];
+        if (!list) continue;
+        for (var i = 0; i < list.length; i++) {
+          var coin = list[i];
+          if (coin.taken) continue;
+          if (Util.overlap(playerX, width, coin.offset, coinW, 1)) {
+            coin.taken = true;
+            bumpDriveScore(1);
+            playCoin();
+          }
+        }
+      }
+    }
+
+    function drawRoadCoin(ctx, segment, coin) {
+      if (!coin || coin.taken) return;
+      var roadW = segment.p1.screen.w;
+      if (!(roadW > 12)) return;
+      var x = segment.p1.screen.x + coin.offset * roadW;
+      var y = segment.p1.screen.y;
+      if (y < -30 || y > height) return;
+      var r = Math.max(9, roadW * 0.16);
+      var cy = y - r * 0.85;
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = '#fde047';
+      ctx.arc(x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, r * 0.16);
+      ctx.strokeStyle = '#a16207';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.fillStyle = '#facc15';
+      ctx.arc(x, cy, r * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     function resetCars() {
@@ -688,6 +722,9 @@
   
 
     function playBump() {
+      var now = Date.now();
+      if (now - (playBump.last || 0) < 450) return;
+      playBump.last = now;
       try {
         var actx = window.__audioCtx || (window.__audioCtx = new (window.AudioContext||window.webkitAudioContext)());
         var o = actx.createOscillator(); var g = actx.createGain();
@@ -697,13 +734,24 @@
       } catch (e) {}
     }
     function hideHelp() {
-      var h = document.getElementById('help');
-      if (h) { h.classList.add('hide'); setTimeout(function(){ h.remove(); }, 700); }
+      var pad = document.getElementById('pad');
+      if (pad) pad.classList.remove('hint');
+    }
+    function playCoin() {
+      try {
+        var actx = window.__audioCtx || (window.__audioCtx = new (window.AudioContext||window.webkitAudioContext)());
+        var o = actx.createOscillator(); var g = actx.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        g.gain.value = 0.08; o.connect(g); g.connect(actx.destination);
+        o.start();
+        o.frequency.setValueAtTime(1174, actx.currentTime + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.18);
+        o.stop(actx.currentTime + 0.18);
+      } catch (e) {}
     }
     function bindManonControls() {
       var L = document.getElementById('btn-left');
       var R = document.getElementById('btn-right');
-      var G = document.getElementById('btn-gas');
       function hold(btn, on, off) {
         var start = function(e){ e.preventDefault(); btn.classList.add('pressed'); on(); hideHelp(); };
         var end = function(e){ e.preventDefault(); btn.classList.remove('pressed'); off(); };
@@ -714,7 +762,6 @@
       }
       hold(L, function(){ keyLeft = true; keyRight = false; }, function(){ keyLeft = false; });
       hold(R, function(){ keyRight = true; keyLeft = false; }, function(){ keyRight = false; });
-      hold(G, function(){ keyFaster = true; keySlower = false; }, function(){ keyFaster = false; });
     }
   </script>
 </body>
