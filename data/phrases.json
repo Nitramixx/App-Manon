@@ -1,0 +1,10 @@
+[
+  {"id": "bravo", "text": "Bravo Manon !"},
+  {"id": "super", "text": "Super !"},
+  {"id": "cherche", "text": "Cherche la lettre…"},
+  {"id": "ecoute", "text": "Écoute bien"},
+  {"id": "recommence", "text": "On recommence ?"},
+  {"id": "encore", "text": "Encore un mot !"},
+  {"id": "reussi", "text": "Tu as réussi !"},
+  {"id": "lettre", "text": "Écoute la lettre"}
+]

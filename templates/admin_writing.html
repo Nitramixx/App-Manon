@@ -47,6 +47,9 @@
         <label><strong>Mot à écrire :</strong></label>
         <input type="text" id="wordInput" placeholder="Ex: CHAT" required style="margin-bottom: 15px; font-size: 1.2rem;">
 
+        <label><strong>Phrase dite par la voix (facultatif) :</strong></label>
+        <input type="text" id="phraseInput" placeholder="Ex : C'est une araignée. (vide = proposée automatiquement)" style="margin-bottom: 15px;">
+
         <label><strong>Choisir les catégories (Tags) :</strong></label>
         <div class="tags-selector" id="existingTags">
             {% for tag in available_tags %}
@@ -232,6 +235,7 @@
         // 1. Remplir le formulaire
         document.getElementById('wordId').value = wordObj.id;
         document.getElementById('wordInput').value = wordObj.word;
+        document.getElementById('phraseInput').value = wordObj.phrase || '';
         
         // 2. Cocher les tags
         document.querySelectorAll('.tag-check').forEach(cb => {
@@ -273,7 +277,8 @@
 
         if(!word) return;
 
-        const payload = { word: word, tags: tags };
+        const phrase = document.getElementById('phraseInput').value.trim();
+        const payload = { word: word, tags: tags, phrase: phrase };
         if (id) payload.id = id; // Ajout de l'ID si modif
 
         fetch('/api/add_word', {

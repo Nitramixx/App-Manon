@@ -9,57 +9,75 @@
     <h1 class="page-title" onclick="secretAdminAccess(event)" style="cursor: default;">BONJOUR MANON !</h1>
 
     <div class="grid">
-        <a href="{{ url_for('planning') }}#media-focus" class="card-link">
+        <a href="{{ url_for('planning') }}#media-focus" class="card-link" data-log-id="menu-calendrier">
             <span class="icon"><img src="static\uploads\icones\Calendrier.png" alt="Calendrier"></span>
             <span>CALENDRIER</span>
         </a>
 
-        <a href="{{ url_for('story_menu') }}" class="card-link">
+        <a href="{{ url_for('story_menu') }}" class="card-link" data-log-id="menu-histoire">
             <span class="icon"><img src="static\uploads\icones\Histoires.png" alt="Histoires"></span>
             <span>HISTOIRE</span>
         </a>
 
-        <a href="{{ url_for('writing_menu') }}" class="card-link">
+        <a href="{{ url_for('writing_menu') }}" class="card-link" data-log-id="menu-ecriture">
             <span class="icon"><img src="static\uploads\icones\Ecriture.png" alt="Ecriture"></span>
             <span>ECRITURE</span>
         </a>
 
-        <a href="{{ url_for('memory_menu') }}" class="card-link">
+        <a href="{{ url_for('memory_menu') }}" class="card-link" data-log-id="menu-memory">
             <span class="icon"><img src="static\uploads\icones\Memory.png" alt="Memory"></span>
             <span>MEMORY</span>
         </a>
 
-        <a href="{{ url_for('music_random') }}" class="card-link">
+        <a href="{{ url_for('music_random') }}" class="card-link" data-log-id="menu-musique">
             <span class="icon"><img src="static\uploads\icones\Musique.png" alt="Musique"></span>
             <span>MUSIQUE</span>
         </a>
 
-        <a href="{{ url_for('photos_menu') }}" class="card-link">
+        <a href="{{ url_for('photos_menu') }}" class="card-link" data-log-id="menu-photo">
             <span class="icon"><img src="static\uploads\icones\Photos.png" alt="Photos"></span>
             <span>PHOTO</span>
         </a>
 
-        <a href="{{ url_for('videos_menu') }}" class="card-link">
+        <a href="{{ url_for('videos_menu') }}" class="card-link" data-log-id="menu-video">
             <span class="icon"><img src="static\uploads\icones\Vidéos.png" alt="Videos"></span>
             <span>VIDEO</span>
         </a>
 
-        <a href="{{ url_for('jeux_menu') }}" class="card-link">
+        <a href="{{ url_for('jeux_menu') }}" class="card-link" data-log-id="menu-jeux">
             <span class="icon" style="font-size:4rem;">🎮</span>
             <span>JEUX</span>
         </a>
 
     </div>
 
+    <div id="admin-hotspot" title="" aria-hidden="true" style="position:fixed; top:0; right:0; width:72px; height:72px; z-index:50;"></div>
+
     <script>
         function secretAdminAccess(event) {
-            // event.shiftKey = Touche Majuscule
-            // event.ctrlKey = Touche Contrôle (Ctrl)
-            // Le "&&" veut dire qu'il faut obligatoirement les DEUX en même temps
+            // Ctrl+Shift+clic sur le titre = panneau admin unique
             if (event.shiftKey && event.ctrlKey) {
-                window.location.href = "{{ url_for('admin') }}"; 
+                window.location.href = "{{ url_for('admin') }}";
             }
         }
+
+        (function () {
+            const spot = document.getElementById('admin-hotspot');
+            let timer = null;
+            function clear() {
+                if (timer) { clearTimeout(timer); timer = null; }
+            }
+            function arm() {
+                clear();
+                timer = setTimeout(function () {
+                    window.location.href = "{{ url_for('admin') }}";
+                }, 5000);
+            }
+            spot.addEventListener('pointerdown', arm);
+            spot.addEventListener('pointerup', clear);
+            spot.addEventListener('pointerleave', clear);
+            spot.addEventListener('pointercancel', clear);
+        })();
     </script>
 
 {% endblock %}

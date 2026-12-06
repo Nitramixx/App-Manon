@@ -1,0 +1,6 @@
+Flask
+Pillow
+Werkzeug
+python-dotenv
+mistralai
+pytest

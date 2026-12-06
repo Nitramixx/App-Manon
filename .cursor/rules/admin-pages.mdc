@@ -1,0 +1,42 @@
+---
+description: Toutes les pages admin passent par le panneau /admin unique
+globs: templates/admin*.html,blueprints/admin*.py,app.py
+alwaysApply: true
+---
+
+# Admin Manon — un seul panneau
+
+## Règle
+
+Il n’y a **qu’un** hub d’administration : `/admin` (`templates/admin.html`).
+
+- Voix, journal, paliers, médias, planning, jeux… **tout** s’ouvre depuis cette grille.
+- Ne **jamais** créer un second hub (`/admin/ia`, « Admin IA », login admin séparé, etc.).
+- L’accès discret depuis l’accueil (Ctrl+Shift sur le titre, ou appui long coin haut droit) mène **uniquement** à `/admin`.
+
+## Structure des pages
+
+1. **Hub** : `templates/admin.html` — liste des cartes vers chaque section.
+2. **Sous-pages** : étendent `templates/admin_base.html` (retour panneau + retour site + flashes + `static/css/admin.css`).
+3. **Routes** : sous `/admin/...` (ex. `/admin/voix`, `/admin/journal`, `/admin/paliers`, `/admin/games`).
+
+```jinja
+{% extends 'admin_base.html' %}
+{% block title %}Voix{% endblock %}
+{% block heading %}Voix{% endblock %}
+{% block content %}
+  ...
+{% endblock %}
+```
+
+## À ne pas faire
+
+- Page admin autonome sans lien depuis `admin.html`.
+- Réutiliser `base.html` (UI enfant rose) pour une page admin — sauf dette déjà présente ; les **nouvelles** pages admin utilisent `admin_base.html`.
+- Dupliquer un menu « Admin IA » à côté du panneau jeux / médias.
+
+## Quand tu ajoutes une fonction admin
+
+1. Ajouter une carte dans `admin.html`.
+2. Créer le template qui **étend** `admin_base.html`.
+3. Brancher la route sous `/admin/...`.

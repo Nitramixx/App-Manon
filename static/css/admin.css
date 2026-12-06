@@ -1,0 +1,163 @@
+/* Style commun du panneau d'administration (pas l'UI enfant). */
+.admin-body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    background: #f5f5f5;
+    color: #222;
+}
+
+.admin-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    background: #fff;
+    border-bottom: 1px solid #ddd;
+}
+
+.admin-top a {
+    color: #555;
+    text-decoration: none;
+}
+
+.admin-main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+}
+
+.admin-hub {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+.admin-hub h1 {
+    text-align: center;
+}
+
+.admin-hub .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.admin-hub .card {
+    border: 1px solid #ddd;
+    padding: 20px;
+    text-align: center;
+    border-radius: 8px;
+    background: #fff;
+    transition: 0.3s;
+}
+
+.admin-hub .card:hover {
+    background-color: #f9f9f9;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.admin-hub .card a {
+    text-decoration: none;
+    color: #333;
+    font-size: 1.2rem;
+    display: block;
+    height: 100%;
+}
+
+.admin-hub .back-link {
+    display: block;
+    margin-bottom: 20px;
+    color: #666;
+    text-decoration: none;
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.admin-table th,
+.admin-table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    vertical-align: top;
+    text-align: left;
+}
+
+.admin-form label {
+    display: block;
+    margin-bottom: 14px;
+}
+
+.admin-form input[type="text"],
+.admin-form input[type="password"],
+.admin-form input[type="file"],
+.admin-form select,
+.admin-form textarea {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+.check {
+    display: flex !important;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.check input {
+    width: auto !important;
+    margin-top: 4px;
+}
+
+.btn,
+.admin-actions button,
+.inline-form button {
+    font: inherit;
+    cursor: pointer;
+    padding: 8px 12px;
+    border: 1px solid #888;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.btn.primary {
+    background: #333;
+    color: #fff;
+    border-color: #333;
+}
+
+.danger {
+    color: #8b0000;
+}
+
+.flash {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eee;
+}
+
+.flash.error { background: #f8d7da; }
+.flash.ok { background: #d1e7dd; }
+
+.muted { color: #666; font-size: 0.9rem; }
+.badge { background: #ffe08a; padding: 2px 6px; border-radius: 999px; font-size: 0.85rem; }
+.panel { border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin: 16px 0; background: #fff; }
+.script { line-height: 1.5; background: #fafafa; padding: 12px; border-radius: 8px; }
+.tips { color: #555; }
+.recorder { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.inline, .inline-form { display: inline-block; margin-right: 8px; }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.admin-card-box {
+    border: 1px solid #ddd;
+    padding: 24px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    background: #fff;
+}

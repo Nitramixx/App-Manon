@@ -1,0 +1,66 @@
+{% extends 'admin_base.html' %}
+{% block title %}Journal{% endblock %}
+{% block heading %}Journal{% endblock %}
+{% block content %}
+<form method="get" class="admin-form inline-form">
+  <label>Jour
+    <select name="day" onchange="this.form.submit()">
+      {% for d in available %}
+      <option value="{{ d }}" {% if d == day %}selected{% endif %}>{{ d }}</option>
+      {% else %}
+      <option value="{{ day }}">{{ day }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
+
+{% if has_file %}
+<p><a class="btn" href="{{ url_for('admin_extra.journal_download', day=day) }}">Télécharger le .jsonl</a></p>
+{% else %}
+<p class="muted">Aucun fichier pour ce jour.</p>
+{% endif %}
+
+<h2>Clics</h2>
+<p>{{ clicks }} clics · {{ empty }} dans le vide ({{ empty_ratio }} %)</p>
+
+<h2>Par page</h2>
+<table class="admin-table">
+  <thead><tr><th>Page</th><th>Événements</th></tr></thead>
+  <tbody>
+    {% for page, count in pages %}
+    <tr><td>{{ page }}</td><td>{{ count }}</td></tr>
+    {% else %}
+    <tr><td colspan="2">Rien</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Par jeu</h2>
+<table class="admin-table">
+  <thead><tr><th>Jeu</th><th>Événements</th></tr></thead>
+  <tbody>
+    {% for game, count in games %}
+    <tr><td>{{ game }}</td><td>{{ count }}</td></tr>
+    {% else %}
+    <tr><td colspan="2">Rien</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Sessions</h2>
+<table class="admin-table">
+  <thead><tr><th>Session</th><th>Événements</th><th>Début</th><th>Fin</th></tr></thead>
+  <tbody>
+    {% for item in sessions %}
+    <tr>
+      <td>{{ item.id }}</td>
+      <td>{{ item.events }}</td>
+      <td>{{ item.first }}</td>
+      <td>{{ item.last }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">Rien</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

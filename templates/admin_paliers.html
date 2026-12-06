@@ -1,0 +1,46 @@
+{% extends 'admin_base.html' %}
+{% block title %}Paliers Écriture{% endblock %}
+{% block heading %}Paliers Écriture{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin_extra.paliers_lock') }}" class="admin-form">
+  <label>Palier actuel
+    <select name="palier">
+      {% for palier in paliers %}
+      <option value="{{ palier }}" {% if state.palier == palier %}selected{% endif %}>{{ palier }} — niveau {{ palier_defs[palier].niveau }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="check">
+    <input type="checkbox" name="locked" {% if state.locked %}checked{% endif %}>
+    Verrouiller ce palier (pas d’adaptation automatique)
+  </label>
+  <button type="submit" class="btn primary">Enregistrer</button>
+</form>
+
+<h2>Historique récent</h2>
+<table class="admin-table">
+  <thead><tr><th>Mot</th><th>Palier</th><th>Erreurs</th><th>Aide</th><th>Réussi</th><th>Quand</th></tr></thead>
+  <tbody>
+    {% for item in state.recent %}
+    <tr>
+      <td>{{ item.mot }}</td>
+      <td>{{ item.palier }}</td>
+      <td>{{ item.erreurs }}</td>
+      <td>{{ 'oui' if item.aide else 'non' }}</td>
+      <td>{{ 'oui' if item.success else 'non' }}</td>
+      <td>{{ item.ts }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">Aucun mot joué pour l’instant.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Mots disponibles</h2>
+<p class="muted">Ajoute ou modifie les mots via <a href="{{ url_for('admin_process', category='writing') }}">Ajouter des mots</a>.</p>
+<ul>
+  {% for word in words %}
+  <li>{{ word.mot }} — {{ word.theme }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

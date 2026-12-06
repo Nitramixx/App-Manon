@@ -24,3 +24,10 @@ instance/
 
 # Profil Chrome kiosk local (hors repo)
 profil_manon/
+
+# Secrets et traces locales (jamais versionnés)
+.env
+.env.txt
+logs/
+voice_data/
+static/audio/voices/

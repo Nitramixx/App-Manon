@@ -6,12 +6,12 @@
     <title>{% block title %}Jeux de Manon{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body data-game="{% block game_name %}{% endblock %}">
 
     <header>
         <nav class="main-nav">
             <div class="nav-left">
-                <a href="{% block home_url %}{{ url_for('index') }}{% endblock %}" class="home-link"><img style="border:none; width: 40px;" src="{{ url_for('static', filename='uploads/icones/MAISON.png') }}" alt="#"></a>
+                <a href="{% block home_url %}{{ url_for('index') }}{% endblock %}" class="home-link" data-log-id="accueil"><img style="border:none; width: 40px;" src="{{ url_for('static', filename='uploads/icones/MAISON.png') }}" alt="Accueil"></a>
                 <span style="color: #fff;">{% block home_label %}MENU{% endblock %}</span>
 
             </div>
@@ -27,6 +27,7 @@
         {% block content %}{% endblock %}
     </main>
 
+    <script src="{{ url_for('static', filename='js/logger.js') }}"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const audios = document.querySelectorAll('audio');

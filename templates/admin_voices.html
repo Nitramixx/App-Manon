@@ -1,0 +1,58 @@
+{% extends 'admin_base.html' %}
+{% block title %}Voix{% endblock %}
+{% block heading %}Voix{% endblock %}
+{% block content %}
+{% if not mistral_ok %}
+<p class="flash error">Clé Mistral absente dans .env — le clonage et la génération sont indisponibles hors ligne.</p>
+{% endif %}
+
+<p class="admin-actions">
+  <a class="btn primary" href="{{ url_for('admin_extra.voice_new') }}">Ajouter une voix</a>
+  <form class="inline" method="post" action="{{ url_for('admin_extra.voice_default') }}">
+    <button class="btn" type="submit">Générer la voix par défaut</button>
+  </form>
+</p>
+
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Nom</th>
+      <th>Créée</th>
+      <th>Expire</th>
+      <th>Génération</th>
+      <th>Active</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for voice in voices %}
+    <tr>
+      <td>
+        <a href="{{ url_for('admin_extra.voice_detail', slug=voice.slug) }}">{{ voice.name }}</a>
+        <div class="muted">{{ voice.slug }} · {{ voice.voice_id }}</div>
+      </td>
+      <td>{{ voice.created_at or '—' }}</td>
+      <td>{{ voice.expires_at or '—' }}</td>
+      <td>
+        {{ voice.progress.ok }}/{{ voice.progress.total }}
+        {% if voice.progress.running %}<span class="badge">en cours</span>{% endif %}
+      </td>
+      <td>{% if voice.active %}oui{% else %}non{% endif %}</td>
+      <td class="admin-actions">
+        <form method="post" action="{{ url_for('admin_extra.voice_activate', slug=voice.slug) }}">
+          <button type="submit">Activer</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_extra.voice_regen', slug=voice.slug) }}">
+          <button type="submit">Régénérer</button>
+        </form>
+        {% if voice.slug != 'defaut' %}
+        <form method="post" action="{{ url_for('admin_extra.voice_delete', slug=voice.slug) }}" onsubmit="return confirm('Supprimer cette voix ?');">
+          <button type="submit" class="danger">Supprimer</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

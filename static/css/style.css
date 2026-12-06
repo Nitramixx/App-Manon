@@ -1168,3 +1168,172 @@ header {
     width: 0%;
     transition: width linear;
 }
+
+/* --- ÉCRITURE (niveaux adaptatifs) --- */
+.writing-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: calc(100vh - 220px);
+    max-width: 1100px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.writing-picture {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 5.5rem;
+    line-height: 1;
+}
+
+.writing-picture img {
+    max-height: 140px;
+    max-width: 240px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+}
+
+.writing-model,
+.writing-slots,
+.writing-tools,
+.writing-tiles {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.writing-model[hidden] {
+    display: none;
+}
+
+.writing-model span,
+.writing-slot {
+    min-width: 68px;
+    height: 78px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    border: 3px solid #ddd;
+    background: #fff;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: #333;
+    box-shadow: 0 4px 0 #ddd;
+}
+
+.writing-model span.now {
+    background: var(--btn-blue-pastel);
+    border-color: #7dd3fc;
+    box-shadow: 0 4px 0 #7dd3fc;
+}
+
+.writing-slot.filled {
+    background: #bbf7d0;
+    border-color: #4ade80;
+    color: #166534;
+    box-shadow: 0 4px 0 #4ade80;
+    animation: writing-pop 0.28s ease;
+}
+
+.writing-speaker,
+.writing-tile {
+    touch-action: manipulation;
+    min-width: 88px;
+    min-height: 88px;
+    border: none;
+    border-radius: 18px;
+    background: var(--pink-primary);
+    color: #fff;
+    font-size: 2.2rem;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #f9a8b4;
+    text-transform: uppercase;
+    font-family: inherit;
+}
+
+.writing-speaker {
+    min-width: 210px;
+    font-size: 1.4rem;
+    background: var(--btn-blue-pastel);
+    color: #0c4a6e;
+    box-shadow: 0 6px 0 #7dd3fc;
+}
+
+.writing-speaker:active,
+.writing-tile:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #f9a8b4;
+}
+
+.writing-tile.help {
+    background: #38bdf8;
+    box-shadow: 0 6px 0 #0284c7;
+    outline: 5px solid #0369a1;
+}
+
+.writing-tile.wiggle {
+    animation: writing-wiggle 0.35s ease;
+}
+
+.writing-party {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(253, 242, 248, 0.94);
+}
+
+.writing-party[hidden] {
+    display: none;
+}
+
+.writing-party-card {
+    text-align: center;
+}
+
+.writing-party-emoji {
+    font-size: 4rem;
+}
+
+.writing-party-word {
+    font-size: 4.5rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--pink-primary);
+}
+
+.writing-party-extra {
+    min-height: 3rem;
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: #166534;
+}
+
+.writing-party.up .writing-party-emoji {
+    font-size: 5rem;
+}
+
+@keyframes writing-pop {
+    0% { transform: scale(0.8); }
+    70% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+
+@keyframes writing-wiggle {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+}

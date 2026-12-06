@@ -1,0 +1,171 @@
+# App Manon
+
+Application web **locale** (mode kiosk) pour accompagner le quotidien et les jeux d’une enfant : calendrier illustré, histoires, écriture, memory, puzzle, musique, photos et vidéos. Le contenu familial est géré par les parents via un panneau d’administration discret.
+
+---
+
+## Ambition
+
+App Manon vise un usage **familial, hors cloud**, sur un PC ou une tablette Windows dédiée :
+
+- **Routine du jour** — un calendrier simple et visuel pour comprendre la journée (matin → soir, événements, vacances).
+- **Jeux éducatifs** — écrire des mots (MAJUSCULES, sans accents), retrouver des paires (memory), reconstituer des photos (puzzle).
+- **Médias personnels** — histoires illustrées, playlists, albums photo/vidéo organisés par thèmes et tags.
+- **Expérience enfant** — interface grande, pastel, navigation par tuiles ; pas de compte ni de connexion internet obligatoire.
+- **Contrôle parental local** — l’admin alimente les médias et le planning ; l’enfant ne voit que les activités.
+
+Principes techniques retenus :
+
+1. **Backend 100 % Python** — toute la logique CRUD passe par Flask / Python, jamais par du JS métier.
+2. **UI via Flask + Jinja2** — `base.html` + templates enfants.
+3. **Données locales** — un fichier `database.json` + dossiers médias sous `static/`.
+4. **Lancement kiosk Windows** — Chrome plein écran, puis déconnexion de session à la fermeture.
+
+---
+
+## Architecture
+
+```
+┌─────────────────────┐
+│  Chrome (kiosk)     │  http://127.0.0.1:5000
+└──────────┬──────────┘
+           │
+┌──────────▼──────────┐
+│  Flask (app.py)     │  pages SSR + APIs JSON admin / jeux
+│  + Jinja templates  │
+└──────────┬──────────┘
+           │
+     ┌─────┴──────┐
+     ▼            ▼
+database.json   static/  (photos, videos, music, uploads, inbox_*)
+     ▲
+media_manager.py  (helpers CRUD / inbox — usage partiel)
+```
+
+| Couche | Rôle |
+|--------|------|
+| **`App Manon.bat`** | Vérifie/installe Python, installe Flask/Pillow/Werkzeug, démarre le serveur, ouvre Chrome en kiosk, tue Python et force un logoff Windows à la sortie. |
+| **`app.py`** | Monolithe Flask : routes pages enfant, admin, planning, jeux, APIs AJAX, découpe puzzle (Pillow). |
+| **`media_manager.py`** | Chargement/réparation du JSON, tags, scan inbox, ajout médias / histoires / mots. |
+| **`templates/`** | UI Jinja (accueil, 8 activités, admin). |
+| **`static/`** | CSS, JS admin, icônes, médias (hors git). |
+| **`database.json`** | Source de vérité (gitignoré) — médias, tags, thèmes, planning, configs memory/puzzle. |
+
+### Modèle de données (`database.json`)
+
+| Clé | Contenu |
+|-----|---------|
+| `music`, `video`, `photo` | Entrées `{id, path, tags, date, title…}` |
+| `story` | Histoires à chapitres (images + tags) |
+| `writing_words` | Mots à recopier + tags |
+| `available_tags` | Tags par catégorie |
+| `*_themes` | Thèmes (image de couverture, musique éventuelle) |
+| `planning_routine`, `planning_weekly`, `planning_events`, `planning_holidays` | Emploi du temps |
+| `planning_log` | Validations du jour |
+| `memory_config`, `puzzle_config` | Paramètres des jeux |
+
+Pas de base relationnelle active côté app (un `instance/database.db` SQLite existe mais n’est pas branché sur `app.py`). Pas d’auth serveur : l’admin s’ouvre via **Ctrl+Shift+clic** sur le titre « BONJOUR MANON ! ».
+
+---
+
+## Ce qui existe déjà
+
+### Accueil enfant (`/`)
+
+Huit tuiles : **Calendrier**, **Histoire**, **Écriture**, **Memory**, **Puzzle**, **Musique**, **Photo**, **Vidéo**.
+
+### Activités
+
+| Activité | Routes principales | État |
+|----------|-------------------|------|
+| **Calendrier** | `/planning`, validation POST | EDT jour/semaine, validation de tâches, options illustrées |
+| **Histoires** | `/story_menu` → tag → `/story/<id>` | Thèmes, lecture par chapitres, mots remplacés par icônes |
+| **Écriture** | `/writing`, `/writing/game/<cat>` | Recopie de mots + image/musique de thème, feedback lettre à lettre |
+| **Memory** | `/memory`, `/memory/play/<tag>` | 1 ou 2 joueurs sur photos taguées |
+| **Puzzle** | `/puzzle`, `/puzzle/play/<id>` | Découpe d’images (Pillow), difficulté configurable |
+| **Musique** | `/music`, `/music/playlist/<tag>` | Radio aléatoire et playlists par thème |
+| **Photos** | `/photos`, `/photos/tag/<tag>` | Albums + diaporama automatique |
+| **Vidéos** | `/videos`, `/videos/tag/<tag>` | Menus albums + lecteur |
+
+### Administration
+
+Accessible depuis l’accueil (Ctrl+Shift+clic) :
+
+- Import inbox + tags pour musiques, vidéos, photos  
+- Thèmes, histoires, mots d’écriture  
+- Planning (routine, hebdo, événements, vacances)  
+- Config memory & puzzle  
+
+APIs associées : scan inbox, CRUD médias/tags/mots/thèmes/histoires, sauvegardes planning, etc.
+
+### Lancement
+
+```bat
+App Manon.bat
+```
+
+Ou manuellement :
+
+```bash
+pip install Flask Pillow Werkzeug
+python app.py
+```
+
+Puis ouvrir `http://127.0.0.1:5000` (port défini dans `app.py`).
+
+> Le dépôt est fourni **sans données** (`database.json` et médias sont gitignorés). Il faut un `database.json` minimal (ou une sauvegarde locale) pour démarrer sans erreur au premier `load_data()`.
+
+---
+
+## Structure du dépôt
+
+```
+App-Manon/
+├── app.py                  # Application Flask
+├── media_manager.py        # Helpers JSON / inbox
+├── App Manon.bat           # Lanceur kiosk Windows
+├── Instruction Gemini.txt  # Brief produit / backlog
+├── python_installer.exe    # Installateur Python embarqué
+├── database.json           # (local, non versionné)
+├── instance/               # SQLite vestigial
+├── static/
+│   ├── css/style.css
+│   ├── js/                 # admin.js, script.js (legacy)
+│   └── … médias / uploads (non versionnés)
+└── templates/              # 24 templates enfant + admin
+```
+
+---
+
+## Pistes déjà identifiées (backlog)
+
+Issues produit notées dans `Instruction Gemini.txt` — pas toutes implémentées :
+
+- Navigation retour plus systématique  
+- Planning : photos/GIF aléatoires + miniatures des faits déjà validés  
+- Écriture : 3 niveaux (lettre / dictée / feedback fin de mot) + **aide sonore**  
+- Memory : animation « Bravo » plein écran, proposition de retour au menu après 3 parties  
+- Puzzle : lancement aléatoire par album  
+- Musique : albums = GIFs rotatifs, sidebar retravaillée  
+- Photo/vidéo : diaporama + dossier aléatoire (partiellement en place)  
+
+Dettes techniques connues : chemins inbox parfois divergents entre `app.py` et `media_manager.py`, template `error.html` référencé mais absent, `script.js` legacy, absence de `requirements.txt` / tests / Docker.
+
+---
+
+## Stack
+
+| Élément | Choix |
+|---------|--------|
+| Langage | Python 3 |
+| Framework | Flask + Jinja2 |
+| Images | Pillow |
+| Front | HTML / CSS (Lato, pastels) / JS léger |
+| Persistance | JSON + fichiers locaux |
+| Cible | Windows, Chrome kiosk |
+
+---
+
+## Licence / usage
+
+Projet personnel / familial. Contenu médias et `database.json` restent hors dépôt volontairement.

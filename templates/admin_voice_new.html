@@ -1,0 +1,49 @@
+{% extends 'admin_base.html' %}
+{% block title %}Ajouter une voix{% endblock %}
+{% block heading %}Ajouter une voix{% endblock %}
+{% block content %}
+{% if not mistral_ok %}
+<p class="flash error">Sans clé Mistral, la validation appellera l’API et échouera. Tu peux quand même préparer l’enregistrement.</p>
+{% endif %}
+
+<p id="form-status" class="flash ok" hidden>Envoi vers Mistral en cours… ne ferme pas la page (ça peut prendre une minute).</p>
+
+<form method="post" enctype="multipart/form-data" class="admin-form" id="voice-form">
+  <label>Nom de la voix
+    <input type="text" name="name" id="voice-name" required placeholder="Martin" maxlength="40">
+  </label>
+
+  <label class="check">
+    <input type="checkbox" name="consent" id="voice-consent" required>
+    La personne dont c’est la voix est d’accord pour qu’elle soit clonée et utilisée dans l’appli.
+  </label>
+
+  <section class="panel">
+    <h2>Texte à lire (~30 s)</h2>
+    <p class="script">{{ sample_script }}</p>
+    <p class="tips">Conseils : pièce calme, micro proche, ton naturel et chaleureux, pas de musique de fond.</p>
+    <div class="recorder">
+      <button type="button" id="rec-start" class="btn primary">Enregistrer</button>
+      <button type="button" id="rec-stop" class="btn" disabled>Stop</button>
+      <button type="button" id="rec-retry" class="btn" disabled>Recommencer</button>
+      <span id="rec-timer">0.0 s</span>
+      <span id="rec-ready" class="badge" hidden>Enregistrement prêt</span>
+    </div>
+    <audio id="rec-preview" controls hidden></audio>
+    <input type="file" name="sample_recorded" id="sample_recorded" accept="audio/wav,.wav" hidden>
+    <input type="hidden" name="sample_recorded_b64" id="sample_recorded_b64" value="">
+    <input type="hidden" name="sample_recorded_name" id="sample_recorded_name" value="record.wav">
+  </section>
+
+  <section class="panel">
+    <h2>Ou téléverser un fichier</h2>
+    <input type="file" name="sample_file" id="sample_file" accept="audio/wav,audio/mpeg,.wav,.mp3">
+  </section>
+
+  <button type="submit" class="btn primary" id="voice-submit">Créer la voix et générer l’audio</button>
+  <a href="{{ url_for('admin_extra.voices') }}">Annuler</a>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/voice_recorder.js') }}"></script>
+{% endblock %}

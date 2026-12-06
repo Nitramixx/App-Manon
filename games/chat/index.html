@@ -94,7 +94,7 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux">🏠</a>
+  <a id="home-btn" href="/jeux" data-log-id="jeu-chat-accueil">🏠</a>
   <div id="gauges">
     <div class="gauge" title="faim"><div class="fill" id="g-hunger" style="height:80%"></div><span class="ico">🥣</span></div>
     <div class="gauge" title="jeu"><div class="fill" id="g-play" style="height:80%"></div><span class="ico">🎾</span></div>
@@ -104,10 +104,10 @@
   <div id="room"></div>
   <div id="hand" aria-hidden="true">✋</div>
   <div id="care">
-    <button type="button" class="care-btn" data-act="feed" aria-label="Nourrir">🥣</button>
-    <button type="button" class="care-btn play" data-act="play" aria-label="Jouer">🎾</button>
-    <button type="button" class="care-btn sleep" data-act="sleep" aria-label="Dormir">😴</button>
-    <button type="button" class="care-btn pet" data-act="pet" aria-label="Caresser">✋</button>
+    <button type="button" class="care-btn" data-act="feed" data-log-id="jeu-chat-nourrir" aria-label="Nourrir">🥣</button>
+    <button type="button" class="care-btn play" data-act="play" data-log-id="jeu-chat-jouer" aria-label="Jouer">🎾</button>
+    <button type="button" class="care-btn sleep" data-act="sleep" data-log-id="jeu-chat-dormir" aria-label="Dormir">😴</button>
+    <button type="button" class="care-btn pet" data-act="pet" data-log-id="jeu-chat-caresser" aria-label="Caresser">✋</button>
   </div>
   <div id="fx"></div>
 
@@ -371,5 +371,6 @@
     renderGauges();
   });
   </script>
+<script src="/static/js/logger.js"></script>
 </body>
 </html>

@@ -41,17 +41,17 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux" title="Jeux">🏠</a>
+  <a id="home-btn" href="/jeux" title="Jeux" data-log-id="jeu-voiture-accueil">🏠</a>
   <div id="score-hud">
     <span class="cur">🪙 <span id="score-value">0</span></span>
     <span class="best">🏆 <span id="best-value">0</span></span>
   </div>
   <div id="racer">
-    <canvas id="canvas"></canvas>
+    <canvas id="canvas" data-log-id="jeu-voiture-piste"></canvas>
   </div>
   <div id="pad" class="hint">
-    <button type="button" class="steer" id="btn-left" aria-label="Gauche">◀</button>
-    <button type="button" class="steer" id="btn-right" aria-label="Droite">▶</button>
+    <button type="button" class="steer" id="btn-left" data-log-id="jeu-voiture-gauche" aria-label="Gauche">◀</button>
+    <button type="button" class="steer" id="btn-right" data-log-id="jeu-voiture-droite" aria-label="Droite">▶</button>
   </div>
   <div id="fps" style="display:none"></div>
   <script src="stats.js"></script>
@@ -764,5 +764,6 @@
       hold(R, function(){ keyRight = true; keyLeft = false; }, function(){ keyRight = false; });
     }
   </script>
+<script src="/static/js/logger.js"></script>
 </body>
 </html>

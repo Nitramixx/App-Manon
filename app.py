@@ -10,9 +10,30 @@ import datetime
 from PIL import Image
 import shutil
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
+except ImportError:
+    pass
+
 app = Flask(__name__)
 
+
+@app.context_processor
+def _asset_version():
+    """?v=<date du fichier> : le navigateur (kiosque) recharge un script modifié au lieu de garder l'ancien."""
+    def asset_v(filename):
+        try:
+            return int(os.path.getmtime(os.path.join(app.static_folder, filename)))
+        except OSError:
+            return 0
+    return {"asset_v": asset_v}
+
+
 app.secret_key = 'manonapp' # Indispensable pour session
+# Un champ texte est limité à 500 Ko. L'échantillon vocal (~30 s) peut
+# arriver en base64 (~4 Mo) si le navigateur ne l'envoie pas comme fichier.
+app.config['MAX_FORM_MEMORY_SIZE'] = 16 * 1024 * 1024
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 GAMES_DIR = os.path.join(BASE_DIR, 'games')
@@ -454,42 +475,7 @@ def writing_menu():
 
 @app.route('/writing/game/<category>', methods=['GET'])
 def writing_game(category):
-    data = load_data()
-    all_words = data.get('writing_words', [])
-
-    # 1. Filtrage (Code existant)
-    if category == "Tout":
-        candidates = all_words
-    else:
-        candidates = [w for w in all_words if category in w.get('tags', [])]
-
-    if not candidates:
-        return "Aucun mot trouvé dans cette catégorie."
-
-    # 2. Choix du mot (Code existant)
-    last_id = session.get('last_word_id')
-    potential_words = [w for w in candidates if w['id'] != last_id]
-    if not potential_words:
-        potential_words = candidates
-
-    chosen_word = random.choice(potential_words)
-    session['last_word_id'] = chosen_word['id']
-    image_name = f"{chosen_word['word']}.png"
-
-    # --- AJOUT ICI : Récupération de la musique du thème ---
-    bg_music = None
-    if category != "Tout":
-        themes = data.get('writing_themes', [])
-        theme_obj = next((t for t in themes if t['name'] == category), None)
-        bg_music = theme_obj.get('music') if theme_obj else None
-
-    return render_template(
-        'writing_game.html', 
-        category=category, 
-        word_obj=chosen_word,
-        image_name=image_name,
-        bg_music=bg_music  # On passe la variable au template
-    )
+    return render_template('writing_play.html', category=category)
 
 # --- API POUR OBTENIR LE PROCHAIN MOT SANS RECHARGER LA PAGE ---
 @app.route('/api/writing/next/<category>')
@@ -1677,6 +1663,7 @@ def api_add_word():
     data = request.json
     word_text = data.get('word').strip().upper() # On force en majuscule pour le jeu
     tags = data.get('tags')
+    phrase = (data.get('phrase') or '').strip()
     word_id = data.get('id') # S'il y a un ID, c'est une modif
 
     if not word_text:
@@ -1690,6 +1677,8 @@ def api_add_word():
             # --- MODIFICATION ---
             word_obj = next((w for w in words_list if str(w['id']) == str(word_id)), None)
             if word_obj:
+                if word_obj.get('word') != word_text and phrase == (word_obj.get('phrase') or ''):
+                    phrase = ''  # mot changé, phrase pas retouchée : on en propose une nouvelle
                 word_obj['word'] = word_text
                 word_obj['tags'] = tags
             else:
@@ -1711,14 +1700,45 @@ def api_add_word():
                 "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             }
             db_data['writing_words'].append(new_entry)
+            word_obj = new_entry
 
+        phrase = phrase or _suggest_phrase(word_text)
+        if phrase:
+            word_obj['phrase'] = phrase
+        else:
+            word_obj.pop('phrase', None)
         save_data(db_data)
-        return jsonify({'success': True})
+        _generate_voice_for_new_words(db_data)
+        return jsonify({'success': True, 'phrase': phrase})
 
     except Exception as e:
         print(f"❌ Erreur API Word: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
     
+def _suggest_phrase(word_text):
+    """« ARAIGNEE » → « C'est une araignée. » (Mistral). Vide si pas de clé ou réponse douteuse."""
+    try:
+        from services import tts_mistral
+        if not tts_mistral.mistral_configured():
+            return ''
+        return tts_mistral.suggest_word_phrase(word_text) or ''
+    except Exception as exc:  # noqa: BLE001 - l'ajout du mot ne doit jamais échouer pour ça
+        print(f"⚠️ Phrase non proposée pour {word_text}: {exc}")
+        return ''
+
+
+def _generate_voice_for_new_words(db_data):
+    """Génère en arrière-plan les sons manquants de la voix active (nouveau mot, phrase changée)."""
+    try:
+        from config_ia import DEFAULT_VOICE_SLUG
+        from services import tts_mistral
+        from services.audio_catalog import active_slug
+        if tts_mistral.mistral_configured():
+            tts_mistral.generate_all(active_slug(db_data) or DEFAULT_VOICE_SLUG, only_missing=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"⚠️ Génération audio non lancée: {exc}")
+
+
 # 2. AJOUTER LA ROUTE DE SUPPRESSION
 @app.route('/api/delete_word', methods=['POST'])
 def api_delete_word():
@@ -1910,6 +1930,13 @@ def puzzle_game(photo_id):
                            tile_w=tile_w,
                            tile_h=tile_h,
                            orientation=orientation)
+
+from blueprints.logger import logger_bp
+from blueprints.mots import mots_bp
+from blueprints.admin_voix import admin_bp
+app.register_blueprint(logger_bp)
+app.register_blueprint(mots_bp)
+app.register_blueprint(admin_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
