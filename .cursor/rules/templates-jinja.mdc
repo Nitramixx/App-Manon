@@ -1,0 +1,55 @@
+---
+description: Structure Jinja des pages enfant — toujours étendre base.html
+globs: templates/**/*.html
+alwaysApply: true
+---
+
+# Templates Manon — structure obligatoire
+
+## Règle
+
+Toute page **enfant** (accueil, menus, jeux Flask/Jinja, Écriture, Memory, Puzzle, etc.) **étend** `templates/base.html`.
+
+```jinja
+{% extends 'base.html' %}
+```
+
+Ne jamais créer une page HTML autonome (`<!DOCTYPE html>…`) pour une activité servie par Flask, sauf exception documentée (mini-jeux statiques sous `games/*/index.html`, hors Jinja).
+
+## Blocs à utiliser
+
+| Bloc | Rôle |
+|------|------|
+| `title` | Titre onglet |
+| `nav` | Fil d’Ariane dans le header |
+| `game_name` | Valeur de `data-game` sur `<body>` (journal de clics) |
+| `home_url` | Cible du bouton maison (souvent le menu parent, pas forcément `/`) |
+| `home_label` | Libellé à côté de la maison |
+| `content` | Contenu de la page dans `<main class="container">` |
+
+Le header Accueil / maison vient **uniquement** de `base.html`. Ne pas recréer un bouton Accueil fixe en haut à gauche dans le contenu.
+
+## CSS / JS
+
+- Styles d’activité : dans `static/css/style.css` (variables pastels existantes), pas une feuille isolée qui écrase `body` / le header.
+- Scripts d’activité : inclus **dans** `{% block content %}` (ou un bloc scripts si on en ajoute un), après le markup.
+- `logger.js` est déjà chargé par `base.html` — ne pas le recharger.
+
+## Exemple minimal
+
+```jinja
+{% extends 'base.html' %}
+{% block title %}Écriture - Jeux Manon{% endblock %}
+{% block game_name %}ecriture{% endblock %}
+{% block home_url %}{{ url_for('writing_menu') }}{% endblock %}
+{% block home_label %}ECRITURE{% endblock %}
+{% block nav %}ECRITURE{% endblock %}
+{% block content %}
+  <!-- contenu -->
+{% endblock %}
+```
+
+## Exceptions
+
+- `games/*/index.html` : pages autonomes servies en statique ; elles incluent leur propre Accueil + `logger.js`.
+- Pages admin : peuvent rester plus classiques, mais si elles étendent déjà `base.html`, conserver ce modèle.

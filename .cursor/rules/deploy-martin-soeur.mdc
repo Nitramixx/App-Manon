@@ -1,0 +1,68 @@
+---
+description: Déploiement dual Martin (dev) vs soeur/Manon (prod kiosk) — lanceurs et shell Windows
+alwaysApply: true
+---
+
+# App Manon — deux environnements, deux lanceurs
+
+## Environnements
+
+| | **Martin (dev)** | **Soeur / PC Manon (prod)** |
+|--|------------------|----------------------------|
+| Machine | PC de développement | PC dédié enfant |
+| Compte Windows | Compte Martin (admin) | Compte Windows dédié « Manon » (recommandé) |
+| Lanceur | `Lancer-Manon-Martin.bat` | `Lancer-Manon-Soeur.bat` |
+| Fin de session | Ferme Flask uniquement — **reste connecté** | Ferme Flask puis **`shutdown /l /f`** (logoff) |
+| Port 5000 | Libéré auto avant démarrage | Libéré auto avant démarrage |
+| Shell Windows | `explorer.exe` (bureau normal) | Option kiosk : `Shell` = chemin absolu du lanceur soeur |
+
+Ne pas réintroduire un `logoff` / `shutdown /l` dans le lanceur Martin.  
+Ne pas retirer le logoff du lanceur soeur sans demande explicite (PC kiosk voulu).
+
+## Lanceurs autorisés (racine du repo)
+
+**Uniquement ces deux fichiers `.bat` à la racine :**
+
+- `Lancer-Manon-Martin.bat`
+- `Lancer-Manon-Soeur.bat`
+
+Pas d’autres lanceurs / scripts « urgence » / « diagnostiquer » / « libérer port » / `App Manon.bat` alias — ça crée de la confusion multi-PC. Si un besoin ponctuel de debug apparaît, le faire en commande manuelle ou documenter ici, ne pas multiplier les `.bat`.
+
+Les deux lanceurs doivent :
+
+1. Se placer dans le dossier du projet (`%~dp0` à côté de `app.py`)
+2. Vérifier Python / installer Flask Pillow Werkzeug
+3. Libérer le port **5000** (`netstat` + `taskkill`) avant `python app.py`
+4. Ouvrir Chrome en kiosk vers `http://127.0.0.1:5000`
+5. Au close Chrome : tuer la fenêtre `Serveur_Manon` ; le lanceur soeur enchaîne avec logoff
+
+## Kiosk sans Explorer (prod soeur)
+
+But : au login du compte Manon, **pas d’`explorer.exe`** — seulement l’app, pour qu’elle ne puisse pas sortir vers le bureau.
+
+Registre **du compte Manon seulement** :
+
+```
+HKEY_CURRENT_USER\Software\Microsoft\Windows NT\CurrentVersion\Winlogon
+```
+
+Valeur chaîne **`Shell`** = chemin absolu vers `Lancer-Manon-Soeur.bat`  
+(ex. `C:\...\App-Manon\Lancer-Manon-Soeur.bat`)
+
+- Compte Martin : laisser `Shell` = `explorer.exe` (ou absent = défaut).
+- Sortie de secours si coincé sur le compte Manon : `Ctrl+Alt+Suppr` → Gestionnaire des tâches → Exécuter `explorer.exe`, puis remettre `Shell` à `explorer.exe`.
+- Optionnel : connexion automatique du compte Manon (`netplwiz`) pour allumage → direct dans l’app.
+
+Ne pas appliquer le remplacement de `Shell` sur le compte de développement Martin.
+
+## Branches / déploiement
+
+- Travail agents : respecter la branche courante du repo ; la prod soeur tire en général **`main`**.
+- Après merge sur `main`, sur le PC soeur : `git checkout main` && `git pull`, puis vérifier que les deux lanceurs sont bien présents et que le démarrage / `Shell` pointe vers **Soeur**.
+
+## Pièges déjà rencontrés (ne pas reproduire)
+
+- Un seul `.bat` avec `logoff` utilisé aussi en dev → Martin se fait éjecter de sa session.
+- Lanceur en démarrage Windows + `logoff` + Chrome qui échoue → boucle de déconnexion.
+- Port 5000 déjà pris par un vieux `python app.py` → l’app « ne se lance pas » ; d’où la libération auto du port dans les deux lanceurs.
+- Multiples scripts (urgence, diagnostic, alias) → mauvais fichier lancé sur le mauvais PC.
