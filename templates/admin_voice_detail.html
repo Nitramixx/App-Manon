@@ -1,0 +1,90 @@
+{% extends 'admin_base.html' %}
+{% block title %}Voix {{ voice.name }}{% endblock %}
+{% block heading %}{{ voice.name }}{% endblock %}
+{% block content %}
+<p class="muted">{{ voice.slug }} · {{ voice.voice_id }}
+  {% if active %}· <strong>voix active</strong>{% endif %}
+</p>
+
+<p id="progress">
+  Progression : {{ progress.ok }}/{{ progress.total }}
+  {% if progress.running %}<span class="badge">génération en cours…</span>{% endif %}
+  {% if progress.fail %} · échecs {{ progress.fail }}{% endif %}
+</p>
+
+<p class="admin-actions">
+  <form class="inline" method="post" action="{{ url_for('admin_extra.voice_activate', slug=voice.slug) }}">
+    <button type="submit">Définir comme voix active</button>
+  </form>
+  <form class="inline" method="post" action="{{ url_for('admin_extra.voice_regen', slug=voice.slug) }}">
+    <button type="submit">Tout régénérer</button>
+  </form>
+  <form class="inline" method="post" action="{{ url_for('admin_extra.voice_regen', slug=voice.slug) }}">
+    <input type="hidden" name="only_changed" value="1">
+    <button type="submit" title="Lettres et mots courts passés en phrase porteuse, erreurs, textes modifiés">Régénérer seulement ce qui a changé</button>
+  </form>
+  <a href="{{ url_for('admin_extra.voices') }}">Retour liste</a>
+</p>
+
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Label</th>
+      <th>Écouter</th>
+      <th>Texte TTS</th>
+      <th>État</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.kind }}</td>
+      <td>{{ row.label }}</td>
+      <td>
+        {% if row.status == 'ok' %}
+        <audio controls preload="none" src="{{ url_for('static', filename='audio/voices/' + voice.slug + '/' + row.file) }}"></audio>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('admin_extra.voice_regen_item', slug=voice.slug, item_id=row.id) }}" class="inline-form">
+          <input type="text" name="text" value="{{ (row.carrier_text if row.method == 'sentence' else None) or row.stored_text or row.text }}" size="28">
+          <button type="submit">Régénérer celui-ci</button>
+        </form>
+      </td>
+      <td>
+        {% if row.status == 'ok' %}ok
+        {% elif row.status == 'error' %}<span class="flash error">échec</span>
+        {% else %}manquant{% endif %}
+      </td>
+      <td class="muted">{{ row.error or '' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const slug = {{ voice.slug|tojson }};
+    async function poll() {
+      try {
+        const res = await fetch('/admin/api/voices/' + encodeURIComponent(slug) + '/status');
+        const data = await res.json();
+        const el = document.getElementById('progress');
+        if (el) {
+          el.innerHTML = 'Progression : ' + data.ok + '/' + data.total
+            + (data.running ? ' <span class="badge">génération en cours…</span>' : '')
+            + (data.fail ? ' · échecs ' + data.fail : '');
+        }
+        if (data.running) setTimeout(poll, 2000);
+        else if (data.ok < data.total) setTimeout(poll, 5000);
+      } catch (e) {
+        setTimeout(poll, 5000);
+      }
+    }
+    poll();
+  })();
+</script>
+{% endblock %}

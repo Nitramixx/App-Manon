@@ -51,15 +51,33 @@
 
     </div>
 
+    <div id="admin-hotspot" title="" aria-hidden="true" style="position:fixed; top:0; right:0; width:72px; height:72px; z-index:50;"></div>
+
     <script>
         function secretAdminAccess(event) {
-            // event.shiftKey = Touche Majuscule
-            // event.ctrlKey = Touche Contrôle (Ctrl)
-            // Le "&&" veut dire qu'il faut obligatoirement les DEUX en même temps
+            // Ctrl+Shift+clic sur le titre = panneau admin unique
             if (event.shiftKey && event.ctrlKey) {
-                window.location.href = "{{ url_for('admin') }}"; 
+                window.location.href = "{{ url_for('admin') }}";
             }
         }
+
+        (function () {
+            const spot = document.getElementById('admin-hotspot');
+            let timer = null;
+            function clear() {
+                if (timer) { clearTimeout(timer); timer = null; }
+            }
+            function arm() {
+                clear();
+                timer = setTimeout(function () {
+                    window.location.href = "{{ url_for('admin') }}";
+                }, 5000);
+            }
+            spot.addEventListener('pointerdown', arm);
+            spot.addEventListener('pointerup', clear);
+            spot.addEventListener('pointerleave', clear);
+            spot.addEventListener('pointercancel', clear);
+        })();
     </script>
 
 {% endblock %}

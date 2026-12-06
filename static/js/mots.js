@@ -1,5 +1,6 @@
 (function () {
-  var category = document.body.getAttribute("data-category") || "Tout";
+  var stage = document.getElementById("writing-stage");
+  var category = (stage && stage.getAttribute("data-category")) || "Tout";
   var tour = null;
   var index = 0;
   var erreurs = 0;
@@ -105,6 +106,32 @@
     return playClip(url, speechLetter(letter));
   }
 
+  // Lettre touchée : « C'est un B. » (jamais la consigne « Il faut un … »).
+  function shouldTap(correct) {
+    // Réponse d'un serveur pas encore redémarré (pas de tap_when) : silence plutôt que l'ancien son.
+    var when = tour.audio.tap_when || "never";
+    if (when === "never") return false;
+    if (when === "copy_correct") return correct && tour.dictate === "none";
+    return true;
+  }
+
+  function playTap(letter) {
+    var url = tour.audio.taps ? tour.audio.taps[letter] : null;
+    return playClip(url, speechLetter(letter));
+  }
+
+  // Consigne après le retour : attendre la fin du son touché pour ne pas le couper.
+  var promptToken = 0;
+  function promptAfter(clip, delay) {
+    var token = ++promptToken;
+    var at = index;
+    Promise.resolve(clip).then(function () {
+      setTimeout(function () {
+        if (token === promptToken && tour && index === at) playLetter(expected());
+      }, delay);
+    });
+  }
+
   function playWord() {
     return playClip(tour.audio.word, tour.speech.word || tour.mot);
   }
@@ -155,7 +182,7 @@
     slots.innerHTML = "";
     tour.letters.forEach(function (letter, position) {
       var slot = document.createElement("div");
-      slot.className = "slot" + (position < index ? " filled" : "");
+      slot.className = "writing-slot" + (position < index ? " filled" : "");
       slot.textContent = position < index ? letter : "";
       slots.appendChild(slot);
     });
@@ -164,8 +191,8 @@
   function renderTools() {
     tools.innerHTML = "";
     if (tour.dictate === "word") {
-      tools.appendChild(speaker("LE MOT", "mots-ecouter-mot", playWord));
-      tools.appendChild(speaker("LA LETTRE", "mots-ecouter-lettre", function () {
+      tools.appendChild(speaker("LE MOT", "ecriture-ecouter-mot", playWord));
+      tools.appendChild(speaker("LA LETTRE", "ecriture-ecouter-lettre", function () {
         return playLetter(expected());
       }));
       return;
@@ -174,13 +201,13 @@
     var action = tour.dictate === "letter"
       ? function () { return playLetter(expected()); }
       : playWord;
-    tools.appendChild(speaker(label, "mots-ecouter", action));
+    tools.appendChild(speaker(label, "ecriture-ecouter", action));
   }
 
   function speaker(label, logId, action) {
     var button = document.createElement("button");
     button.type = "button";
-    button.className = "speaker";
+    button.className = "writing-speaker";
     button.textContent = label;
     button.setAttribute("data-log-id", logId);
     button.addEventListener("click", function () {
@@ -196,11 +223,11 @@
     choices.forEach(function (letter) {
       var button = document.createElement("button");
       button.type = "button";
-      button.className = "tile";
+      button.className = "writing-tile";
       button.textContent = letter;
       button.dataset.letter = letter;
       button.setAttribute("data-log-id", "lettre-" + letter);
-      button.addEventListener("click", function () { onTile(button, letter); });
+      button.addEventListener("click", function () { tryLetter(letter, button); });
       tiles.appendChild(button);
     });
   }
@@ -218,35 +245,47 @@
     else playWord();
   }
 
-  function onTile(button, letter) {
-    if (busy) return;
-    playLetter(letter);
-    if (letter === expected()) {
+  function markHelp() {
+    var buttons = tiles.querySelectorAll(".writing-tile");
+    buttons.forEach(function (item) {
+      item.classList.toggle("help", item.dataset.letter === expected());
+    });
+  }
+
+  function tryLetter(letter, button) {
+    if (busy || !tour) return;
+    letter = String(letter || "").toUpperCase();
+    if (!letter) return;
+    if (!button) {
+      button = tiles.querySelector('.writing-tile[data-letter="' + letter + '"]');
+    }
+    var correct = letter === expected();
+    var tap = shouldTap(correct) ? playTap(letter) : Promise.resolve();
+    if (correct) {
       chime();
       index += 1;
       misses = 0;
       if (index >= tour.letters.length) {
         renderSlots();
-        finishWord();
+        finishWord(tap);
         return;
       }
       render();
-      if (tour.dictate === "letter") setTimeout(function () { playLetter(expected()); }, 350);
+      if (tour.dictate === "letter") promptAfter(tap, 250);
       return;
     }
     erreurs += 1;
     misses += 1;
-    button.classList.remove("wiggle");
-    void button.offsetWidth;
-    button.classList.add("wiggle");
+    if (button) {
+      button.classList.remove("wiggle");
+      void button.offsetWidth;
+      button.classList.add("wiggle");
+    }
     setTimeout(neutral, 180);
-    setTimeout(function () { playLetter(expected()); }, 420);
+    promptAfter(tap, 300);
     if (misses >= 2) {
       aide = true;
-      var buttons = tiles.querySelectorAll(".tile");
-      buttons.forEach(function (item) {
-        item.classList.toggle("help", item.dataset.letter === expected());
-      });
+      markHelp();
     }
   }
 
@@ -255,7 +294,7 @@
     return ids[Math.floor(Math.random() * ids.length)];
   }
 
-  function finishWord() {
+  function finishWord(afterSound) {
     if (busy) return;
     busy = true;
     var duree = Math.round((Date.now() - started) / 100) / 10;
@@ -272,8 +311,12 @@
     partyExtra.textContent = "";
     party.classList.remove("up");
     party.hidden = false;
-    playWord();
-    setTimeout(function () { playPhrase(encouragement()); }, 700);
+    // La dernière lettre finit, puis le mot, puis le bravo : aucun son n'en coupe un autre.
+    Promise.resolve(afterSound)
+      .then(function () { return playWord(); })
+      .then(function () {
+        setTimeout(function () { playPhrase(encouragement()); }, 250);
+      });
 
     fetch("/writing/api/resultat/" + encodeURIComponent(category), {
       method: "POST",
@@ -316,6 +359,17 @@
     render();
     greet();
   }
+
+  document.addEventListener("keydown", function (ev) {
+    if (busy || !tour) return;
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    var key = ev.key || "";
+    if (key.length !== 1) return;
+    var letter = key.toUpperCase();
+    if (!/[A-ZÀÂÄÆÇÉÈÊËÎÏÔŒÙÛÜŸ]/.test(letter)) return;
+    ev.preventDefault();
+    tryLetter(letter);
+  });
 
   fetch("/writing/api/tour/" + encodeURIComponent(category))
     .then(function (res) { return res.json(); })

@@ -1,28 +1,28 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Écriture</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mots.css') }}">
-</head>
-<body data-game="ecriture" data-category="{{ category }}">
-  <a class="home" href="{{ url_for('writing_menu') }}" data-log-id="ecriture-accueil">ACCUEIL</a>
-  <main class="stage">
-    <div class="picture" id="picture" data-log-id="ecriture-image" aria-hidden="true"></div>
-    <div class="model" id="model" hidden></div>
-    <div class="slots" id="slots"></div>
-    <div class="tools" id="tools"></div>
-    <div class="tiles" id="tiles"></div>
-  </main>
-  <div class="party" id="party" hidden>
-    <div class="party-card">
-      <div class="party-emoji" aria-hidden="true">🎉 ⭐ 🎉</div>
-      <div class="party-word" id="party-word"></div>
-      <div class="party-extra" id="party-extra"></div>
+{% extends 'base.html' %}
+
+{% block title %}Écriture - Jeux Manon{% endblock %}
+
+{% block game_name %}ecriture{% endblock %}
+{% block home_url %}{{ url_for('writing_menu') }}{% endblock %}
+{% block home_label %}ECRITURE{% endblock %}
+{% block nav %}ECRITURE{% endblock %}
+
+{% block content %}
+<div id="writing-stage" class="writing-stage" data-category="{{ category }}">
+    <div class="writing-picture" id="picture" data-log-id="ecriture-image" aria-hidden="true"></div>
+    <div class="writing-model" id="model" hidden></div>
+    <div class="writing-slots" id="slots"></div>
+    <div class="writing-tools" id="tools"></div>
+    <div class="writing-tiles" id="tiles"></div>
+</div>
+
+<div class="writing-party" id="party" hidden>
+    <div class="writing-party-card">
+        <div class="writing-party-emoji" aria-hidden="true">🎉 ⭐ 🎉</div>
+        <div class="writing-party-word" id="party-word"></div>
+        <div class="writing-party-extra" id="party-extra"></div>
     </div>
-  </div>
-  <script src="{{ url_for('static', filename='js/logger.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/mots.js') }}"></script>
-</body>
-</html>
+</div>
+
+<script src="{{ url_for('static', filename='js/mots.js', v=asset_v('js/mots.js')) }}"></script>
+{% endblock %}

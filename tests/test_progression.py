@@ -124,8 +124,10 @@ def test_accented_words_wait_for_level_three():
 def test_tiles_follow_the_palier_rules():
     rng = random.Random(1)
     copy = build_positions("MAMAN", "1a", rng)
-    assert copy[0]["tiles"] == ["M", "A", "N"]
-    assert all(item["tiles"] == ["M", "A", "N"] for item in copy)
+    assert sorted(copy[0]["tiles"]) == ["A", "M", "N"]
+    assert all(sorted(item["tiles"]) == ["A", "M", "N"] for item in copy)
+    # Même en 1a, les tuiles ne restent pas dans l'ordre du mot.
+    assert copy[0]["tiles"] != ["M", "A", "N"]
 
     mixed = build_positions("CHAT", "1b", random.Random(2))
     assert len(mixed[0]["tiles"]) == 6

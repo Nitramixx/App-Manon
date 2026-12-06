@@ -27,7 +27,8 @@ def _normalize(item):
     image = item.get("image")
     if not image:
         image = "/static/uploads/icones/" + quote(mot) + ".png"
-    return {"mot": mot, "image": image, "theme": theme, "tags": tags}
+    phrase = str(item.get("phrase") or "").strip() or None
+    return {"mot": mot, "image": image, "theme": theme, "tags": tags, "phrase": phrase}
 
 
 def words_for(db, category="Tout"):
@@ -54,9 +55,43 @@ def active_words(db, category="Tout"):
     return words_for(db, category)
 
 
-def letter_pronunciations():
+def _letter_entry(letter, raw):
+    if isinstance(raw, dict):
+        text = str(raw.get("text") or letter).strip() or letter
+        phonemes = raw.get("phonemes") if isinstance(raw.get("phonemes"), list) else None
+        # « phrase » : phrase porteuse propre à cette lettre (mode "phrase"), ex. « C'est un té. »
+        phrase = str(raw.get("phrase") or "").strip() or None
+        return {"letter": letter, "text": text, "phonemes": phonemes, "phrase": phrase}
+    text = str(raw or letter).strip() or letter
+    return {"letter": letter, "text": text, "phonemes": None, "phrase": None}
+
+
+def letter_specs():
+    """Table éditable : texte TTS + phonèmes IPA optionnels pour Mistral."""
     data = _read("lettres_prononciation.json")
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(letter).upper(): _letter_entry(str(letter).upper(), raw)
+        for letter, raw in data.items()
+    }
+
+
+def letter_pronunciations():
+    """Compat : lettre → texte à faire lire (navigateur ou TTS)."""
+    return {letter: spec["text"] for letter, spec in letter_specs().items()}
+
+
+def word_phrases():
+    """Mot (slug) → phrase dite par la voix, avec les accents. Voir data/mots_phrases.json."""
+    data = _read("mots_phrases.json")
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(key): str(value).strip()
+        for key, value in data.items()
+        if not str(key).startswith("_") and str(value).strip()
+    }
 
 
 def phrases():

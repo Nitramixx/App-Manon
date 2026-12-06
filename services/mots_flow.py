@@ -3,7 +3,7 @@
 import random
 from datetime import datetime
 
-from config_ia import PALIER_ORDER, PALIERS, RECENT_WORDS
+from config_ia import ALPHABET, COPY_LETTER_SOUND, LETTER_MODE, PALIER_ORDER, PALIERS, RECENT_WORDS
 from services.audio_catalog import active_slug, resolve_audio
 from services.catalog import (
     eligible_words,
@@ -42,6 +42,23 @@ def _speech(mot, letters):
     }
 
 
+def _tap_when():
+    if LETTER_MODE != "phrase":
+        return "always"
+    return "copy_correct" if COPY_LETTER_SOUND else "never"
+
+
+def _tap_audio(letter, slug):
+    """Son quand Manon touche une lettre.
+
+    Lettre seule : le même son que la consigne. Mode phrase : « lettres/ » dit
+    « Il faut un … », donc seulement « touches/ » (« C'est un B. »), sans repli.
+    """
+    if LETTER_MODE == "phrase":
+        return resolve_audio("touches/" + letter, slug) if COPY_LETTER_SOUND else None
+    return resolve_audio("lettres/" + letter, slug)
+
+
 def _audio(mot, letters, slug):
     unique = []
     for letter in letters:
@@ -50,6 +67,10 @@ def _audio(mot, letters, slug):
     return {
         "word": resolve_audio("mots/" + word_slug(mot), slug),
         "letters": {letter: resolve_audio("lettres/" + letter, slug) for letter in unique},
+        "taps": {letter: _tap_audio(letter, slug) for letter in ALPHABET},
+        # Quand la lettre touchée parle : "always" (lettre seule), "copy_correct" (bonne lettre,
+        # niveaux « recopier »), "never" (ni voix du navigateur non plus).
+        "tap_when": _tap_when(),
         "phrases": {item["id"]: resolve_audio("phrases/" + item["id"], slug) for item in phrases()},
     }
 

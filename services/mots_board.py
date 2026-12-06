@@ -23,8 +23,7 @@ def build_positions(mot, palier_id, rng=None):
                 unique.append(letter)
         extras = pick_intruders(set(unique), cfg.get("intruders", 0), rng)
         tiles = unique + extras
-        if extras:
-            rng.shuffle(tiles)
+        rng.shuffle(tiles)
         return [{"expected": letter, "tiles": list(tiles)} for letter in letters]
 
     positions = []
