@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify
 
 from services.audio_catalog import active_slug, resolve_audio
 from services.catalog import phrases
+from services.personnes import prenoms_distincts, voix_id
 from services.storage import load_db
 
 voix_bp = Blueprint("voix", __name__)
@@ -31,6 +32,11 @@ def api_voix():
         db = load_db()
     except (OSError, ValueError):
         db = {}
-    response = jsonify({"phrases": phrases_catalogue(db)})
+    slug = active_slug(db)
+    prenoms = {
+        prenom: {"text": prenom, "url": resolve_audio(voix_id(prenom), slug)}
+        for prenom in prenoms_distincts(db)
+    }
+    response = jsonify({"phrases": phrases_catalogue(db), "prenoms": prenoms})
     response.headers["Cache-Control"] = "no-store"
     return response

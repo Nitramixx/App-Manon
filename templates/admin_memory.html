@@ -22,16 +22,8 @@
 
             <div style="margin-bottom: 30px;">
                 <h3>Nombre de Joueurs</h3>
-                <div style="display: flex; justify-content: center; gap: 20px;">
-                    <label style="font-size: 1.5rem;">
-                        <input type="radio" name="num_players" value="1" {% if config.num_players == 1 %}checked{% endif %}>
-                        👤 Manon seule
-                    </label>
-                    <label style="font-size: 1.5rem;">
-                        <input type="radio" name="num_players" value="2" {% if config.num_players == 2 %}checked{% endif %}>
-                        👥 À deux (Tour par tour)
-                    </label>
-                </div>
+                <p style="font-size: 1.2rem;">👤 Manon joue seule. Le petit bouton 👥 en haut à droite du jeu passe à deux joueurs pour la partie en cours.</p>
+                <input type="hidden" name="num_players" value="1">
             </div>
 
             <button type="submit" class="btn-done">💾 ENREGISTRER</button>

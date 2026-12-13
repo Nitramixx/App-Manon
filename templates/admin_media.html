@@ -149,6 +149,7 @@
                     <th style="width: 80px;">Aperçu</th>
                     <th>Fichier</th>
                     <th>Tags</th>
+                    {% if category == 'photo' %}<th title="Prénoms séparés par des virgules">Personnes</th>{% endif %}
                     <th style="width: 80px;">Actions</th>
                 </tr>
             </thead>
@@ -175,6 +176,14 @@
                             {% for tag in file.tags %} <span class="tag-badge">{{ tag }}</span> {% endfor %}
                         </div>
                     </td>
+                    {% if category == 'photo' %}
+                    <td>
+                        <input type="text" class="personnes-input" data-file-id="{{ file.id }}"
+                               value="{{ (file.personnes or [])|join(', ') }}"
+                               placeholder="Ex : Mamie, Papa" style="width: 100%; min-width: 140px;"
+                               onchange="savePersonnes(this)">
+                    </td>
+                    {% endif %}
                     <td>
                         <div style="display:flex; gap:5px;">
                             <button class="btn btn-blue" style="padding:5px 10px;" onclick='openBulkModal("lib", [{{ file.id }}])' title="Modifier les tags">✏️</button>
@@ -409,6 +418,25 @@
             });
         }
         
+        // Prénoms des personnes sur la photo (séparés par des virgules).
+        // Chaque nouveau prénom devient une voix « prenom:… » à générer dans /admin/voix.
+        function savePersonnes(input) {
+            input.style.background = '#fff8e1';
+            fetch('/api/photo/personnes', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ file_id: input.dataset.fileId, personnes: input.value })
+            }).then(r => r.json()).then(d => {
+                if (d.success) {
+                    input.value = d.personnes.join(', ');
+                    input.style.background = '#e8f5e9';
+                } else {
+                    input.style.background = '#ffebee';
+                    alert('Erreur : ' + d.error);
+                }
+            }).catch(() => { input.style.background = '#ffebee'; });
+        }
+
         function filterTable() {
             const filter = document.getElementById("searchInput").value.toUpperCase();
             const tr = document.getElementById("fileTable").getElementsByTagName("tr");

@@ -10,23 +10,27 @@
 
 <div class="score-board" id="media-focus">
     <div id="p1-score" class="player-score p1 active">
-        {% if num_players == 2 %}JOUEUR 1{% else %}MANON{% endif %}
+        <span id="p1-name">{% if num_players == 2 %}JOUEUR 1{% else %}MANON{% endif %}</span>
         <br>
         <span id="score-1">0</span> Paires
     </div>
     
-    {% if num_players == 2 %}
-    <div id="p2-score" class="player-score p2">
+    <div id="p2-score" class="player-score p2" {% if num_players != 2 %}style="display:none;"{% endif %}>
         JOUEUR 2
         <br>
         <span id="score-2">0</span> Paires
     </div>
-    {% endif %}
 </div>
+
+<button type="button" id="btn-deux-joueurs" data-log-id="memory-deux-joueurs" aria-label="Jouer à deux"
+        onclick="toggleDeuxJoueurs()"
+        style="position: fixed; top: 14px; right: 14px; z-index: 900; width: 56px; height: 56px; border-radius: 50%;
+               border: 3px solid #fff; background: rgba(255,255,255,.75); font-size: 1.6rem; cursor: pointer;
+               box-shadow: 0 2px 8px rgba(0,0,0,.15); opacity: .7;">👥</button>
 
 <div class="memory-grid">
     {% for card in cards %}
-    <div class="memory-card" data-id="{{ card.id }}" onclick="flipCard(this)">
+    <div class="memory-card" data-id="{{ card.id }}" data-personnes='{{ card.personnes|tojson }}' onclick="flipCard(this)">
         <div class="card-inner">
             <div class="card-front">
                 ?
@@ -50,7 +54,40 @@
     let firstCard, secondCard;
     
     // Gestion multi-joueurs
-    const numPlayers = {{ num_players }};
+    let numPlayers = {{ num_players }};
+    let gagne = false;
+    let aJoue = false;
+
+    // 👥 : passe à deux joueurs (ou revient à un) pour la partie en cours.
+    function toggleDeuxJoueurs() {
+        numPlayers = numPlayers === 1 ? 2 : 1;
+        const deux = numPlayers === 2;
+        document.getElementById('p2-score').style.display = deux ? '' : 'none';
+        document.getElementById('p1-name').textContent = deux ? 'JOUEUR 1' : 'MANON';
+        document.getElementById('btn-deux-joueurs').style.opacity = deux ? '1' : '.7';
+        if (!deux && currentPlayer === 2) switchPlayerTo(1);
+    }
+    function switchPlayerTo(player) {
+        currentPlayer = player;
+        document.getElementById('p1-score').classList.toggle('active', player === 1);
+        document.getElementById('p2-score').classList.toggle('active', player === 2);
+    }
+
+    // Voix à chaque carte retournée : le prénom s'il n'y a qu'une personne
+    // sur la photo et que sa voix existe, sinon « Coucou ! ».
+    function direCarte(cardElement) {
+        if (!window.ManonVoix) return;
+        let personnes = [];
+        try { personnes = JSON.parse(cardElement.dataset.personnes || '[]'); } catch (e) {}
+        if (personnes.length === 1) ManonVoix.sayPrenom(personnes[0], 'coucou');
+        else ManonVoix.say('coucou');
+    }
+
+    window.addEventListener('pagehide', function () {
+        if (!gagne && aJoue && window.ManonLog) {
+            ManonLog.event('partie', { jeu: 'memory', resultat: 'abandon' });
+        }
+    });
     let currentPlayer = 1;
     let scores = {1: 0, 2: 0};
     let totalPairsFound = 0;
@@ -62,6 +99,8 @@
 
         // Ajoute la classe CSS pour l'animation
         cardElement.classList.add('flipped');
+        aJoue = true;
+        direCarte(cardElement);
 
         if (!hasFlippedCard) {
             // Premier clic
@@ -121,6 +160,8 @@
         if (totalPairsFound === totalPairsToFind) {
             setTimeout(() => {
                 document.getElementById('win-message').style.display = 'block';
+                gagne = true;
+                if (window.ManonLog) ManonLog.event('partie', { jeu: 'memory', resultat: 'fini', joueurs: numPlayers });
                 if (window.ManonVoix) ManonVoix.say('bravo');
                 // Petite animation de confettis ou scroll en bas
                 window.scrollTo(0, document.body.scrollHeight);
@@ -135,11 +176,7 @@
         if (numPlayers === 1) return; // Pas de changement si solo
 
         // Changement de joueur
-        currentPlayer = currentPlayer === 1 ? 2 : 1;
-        
-        // Mise à jour visuelle
-        document.getElementById('p1-score').classList.toggle('active');
-        document.getElementById('p2-score').classList.toggle('active');
+        switchPlayerTo(currentPlayer === 1 ? 2 : 1);
     }
 
     function resetBoard() {

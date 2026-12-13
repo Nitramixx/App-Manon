@@ -172,6 +172,17 @@ def list_generation_items(db=None):
                 ([own] if own else []) + [template.format(mot.lower()) for template in word_templates]
             ) if short else [],
         })
+    from services.personnes import prenoms_distincts, voix_fichier, voix_id
+    for prenom in prenoms_distincts(db):
+        items.append({
+            "id": voix_id(prenom),
+            "kind": "prenom",
+            "label": prenom,
+            "text": prenom,
+            "file": voix_fichier(prenom),
+            "method": "direct",
+            "carriers": [],
+        })
     for phrase in phrases():
         items.append({
             "id": "phrases/" + phrase["id"],

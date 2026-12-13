@@ -5,6 +5,7 @@ import os
 import re
 import media_manager
 from services import puzzle_niveau
+from services.personnes import personnes_de
 from services.storage import update_db
 import unicodedata
 import random
@@ -51,7 +52,7 @@ DEFAULT_DB = {
     'planning_routine': [], 'planning_weekly': [], 'planning_events': [], 'planning_holidays': [],
     'planning_log': {},
     'memory_config': {'num_pairs': 6, 'num_players': 1},
-    'puzzle_config': {'difficulty': 3, 'mode': 'swap'},
+    'puzzle_config': {'difficulty': 3, 'level': 3, 'mode': 'swap'},
     'games_config': {'bubble': {'show_aim_hints': True, 'best_score': 0}},
 }
 
@@ -678,6 +679,7 @@ def memory_game(tag_name):
             deck.append({
                 'id': photo['id'],       # Pour identifier la paire (match)
                 'path': photo['path'],   # L'image à afficher
+                'personnes': personnes_de(photo),  # prénoms : dits au retournement
                 'uuid': f"{photo['id']}_{i}_{random.randint(0,9999)}" # ID unique pour le DOM HTML
             })
             
@@ -687,7 +689,8 @@ def memory_game(tag_name):
     return render_template('memory_game.html', 
                            cards=deck, 
                            tag_name=tag_name,
-                           num_players=config['num_players'])
+                           # 1 joueur par défaut ; le bouton 👥 passe à 2 pour la partie en cours.
+                           num_players=1)
 
 # --- NOUVELLES ROUTES ADMIN ---
 
@@ -1948,6 +1951,8 @@ app.register_blueprint(admin_bp)
 
 from blueprints.voix import voix_bp
 app.register_blueprint(voix_bp)
+from blueprints.personnes import personnes_bp
+app.register_blueprint(personnes_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
