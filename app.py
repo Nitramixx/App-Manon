@@ -1963,7 +1963,13 @@ from blueprints.voix import voix_bp
 app.register_blueprint(voix_bp)
 from blueprints.personnes import personnes_bp
 app.register_blueprint(personnes_bp)
+from blueprints.rapport import rapport_bp
+app.register_blueprint(rapport_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
+    # Rapport hebdomadaire : une seule fois (pas dans le processus de surveillance du rechargement).
+    if not dev or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        from services.rapport import envoyer_si_du_en_arriere_plan
+        envoyer_si_du_en_arriere_plan()
     app.run(host='127.0.0.1', port=5000, debug=dev, use_reloader=dev)

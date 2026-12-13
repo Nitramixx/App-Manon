@@ -62,7 +62,8 @@ media_manager.py  (helpers CRUD / inbox — usage partiel)
 | `*_themes` | Thèmes (image de couverture, musique éventuelle) |
 | `planning_routine`, `planning_weekly`, `planning_events`, `planning_holidays` | Emploi du temps |
 | `planning_log` | Validations du jour |
-| `memory_config`, `puzzle_config` | Paramètres des jeux |
+| `memory_config`, `puzzle_config` | Paramètres des jeux (`puzzle_config.level` : niveau adaptatif 3 à 6, `locked`) |
+| `weekly_report` | Rapport hebdomadaire : `last_sent` (date du dernier envoi), `niveaux` (pour montrer l’évolution) |
 
 Pas de base relationnelle active côté app (un `instance/database.db` SQLite existe mais n’est pas branché sur `app.py`). Pas d’auth serveur : l’admin s’ouvre via **Ctrl+Shift+clic** sur le titre « BONJOUR MANON ! ».
 
@@ -112,6 +113,20 @@ python app.py
 ```
 
 Puis ouvrir `http://127.0.0.1:5000` (port défini dans `app.py`).
+
+### Rapport hebdomadaire par e-mail
+
+Au démarrage (dans un thread, sans retarder le lancement), si le dernier envoi date de plus de 7 jours, l’app envoie à Martin un résumé de la semaine : temps par activité (estimé à partir des clics, session coupée après 5 min sans clic), jours d’utilisation, activités préférées, niveaux (palier Écriture, Compter, Puzzle, record Ballons) et signaux de blocage. Aucune pièce jointe, aucun appel à une IA. Aperçu et bouton « Envoyer le rapport maintenant » dans `/admin/rapport`. Les échecs sont notés dans `logs/rapport.log` et l’envoi est retenté au démarrage suivant.
+
+Variables à mettre dans le `.env` du PC de Manon (voir `.env.example`) :
+
+| Variable | Contenu |
+|----------|---------|
+| `REPORT_SMTP_USER` | Adresse Gmail dédiée qui envoie le rapport |
+| `REPORT_SMTP_PASSWORD` | Mot de passe d’application Google de cette adresse (validation en 2 étapes obligatoire) |
+| `REPORT_TO` | Destinataire(s), séparés par des virgules |
+
+Envoi par `smtp.gmail.com:587` (STARTTLS), avec `smtplib` de Python : aucune dépendance en plus.
 
 > Le dépôt est fourni **sans données** (`database.json` et médias sont gitignorés). Il faut un `database.json` minimal (ou une sauvegarde locale) pour démarrer sans erreur au premier `load_data()`.
 
