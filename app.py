@@ -477,38 +477,6 @@ def writing_menu():
 def writing_game(category):
     return render_template('writing_play.html', category=category)
 
-# --- API POUR OBTENIR LE PROCHAIN MOT SANS RECHARGER LA PAGE ---
-@app.route('/api/writing/next/<category>')
-def api_writing_next(category):
-    data = load_data()
-    all_words = data.get('writing_words', [])
-
-    # 1. Filtrage
-    if category == "Tout":
-        candidates = all_words
-    else:
-        candidates = [w for w in all_words if category in w.get('tags', [])]
-
-    if not candidates:
-        return jsonify({'error': 'Aucun mot trouvé'}), 404
-
-    # 2. Choix aléatoire (évite le précédent)
-    last_id = session.get('last_word_id')
-    potential_words = [w for w in candidates if w['id'] != last_id]
-    
-    if not potential_words:
-        potential_words = candidates
-
-    chosen_word = random.choice(potential_words)
-    session['last_word_id'] = chosen_word['id']
-    
-    # 3. On renvoie les données brutes
-    return jsonify({
-        'word': chosen_word['word'],
-        'image': f"{chosen_word['word']}.png",
-        'id': chosen_word['id']
-    })
-
 # --- ROUTE UTILISATEUR : Le Planning du Jour ---
 @app.route('/planning')
 def planning():

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <script src="/static/js/voix.js"></script>
+  <link rel="stylesheet" href="/static/css/maison.css"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
   <title>Chat</title>
   <style>
@@ -95,7 +96,7 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux" data-log-id="jeu-chat-accueil">🏠</a>
+  <a id="home-btn" class="maison-btn" href="/jeux" data-log-id="jeu-chat-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
   <div id="gauges">
     <div class="gauge" title="faim"><div class="fill" id="g-hunger" style="height:80%"></div><span class="ico">🥣</span></div>
     <div class="gauge" title="jeu"><div class="fill" id="g-play" style="height:80%"></div><span class="ico">🎾</span></div>

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <script src="/static/js/voix.js"></script>
+  <link rel="stylesheet" href="/static/css/maison.css"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
   <title>Voiture</title>
   <link href="common.css" rel="stylesheet" type="text/css" />
@@ -42,7 +43,7 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux" title="Jeux" data-log-id="jeu-voiture-accueil">🏠</a>
+  <a id="home-btn" class="maison-btn" href="/jeux" title="Jeux" data-log-id="jeu-voiture-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
   <div id="score-hud">
     <span class="cur">🪙 <span id="score-value">0</span></span>
     <span class="best">🏆 <span id="best-value">0</span></span>

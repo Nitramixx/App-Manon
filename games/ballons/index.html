@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <script src="/static/js/voix.js"></script>
+  <link rel="stylesheet" href="/static/css/maison.css"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
   <title>Ballons</title>
   <style>
@@ -88,7 +89,7 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" href="/jeux" data-log-id="jeu-ballons-accueil">🏠</a>
+  <a id="home-btn" class="maison-btn" href="/jeux" data-log-id="jeu-ballons-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
   <div id="hud">
     <span class="cur">⭐ <span id="score">0</span></span>
     <span class="best">🏆 <span id="best">0</span></span>
