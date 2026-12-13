@@ -1938,6 +1938,9 @@ app.register_blueprint(logger_bp)
 app.register_blueprint(mots_bp)
 app.register_blueprint(admin_bp)
 
+from blueprints.voix import voix_bp
+app.register_blueprint(voix_bp)
+
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
     app.run(host='127.0.0.1', port=5000, debug=dev, use_reloader=dev)

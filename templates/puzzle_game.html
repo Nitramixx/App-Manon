@@ -117,6 +117,7 @@
 
     function showWin() {
         winEl.style.display = 'flex';
+        if (window.ManonVoix) ManonVoix.say('bravo');
         board.style.borderColor = '#4CAF50';
         board.querySelectorAll('.puzzle-piece').forEach(p => { p.style.border = 'none'; });
     }

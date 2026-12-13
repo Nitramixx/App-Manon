@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"/>
+  <script src="/static/js/voix.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
   <title>Cartes</title>
   <style>
@@ -288,6 +289,7 @@
       state.won = true;
       document.getElementById("bravo").classList.add("show");
       beep(880);
+      if (window.ManonVoix) ManonVoix.say("bravo");
     }
   }
 

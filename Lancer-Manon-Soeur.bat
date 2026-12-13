@@ -43,7 +43,7 @@ if "%CHROME%"=="" (
 )
 
 echo [4/4] Chrome kiosk...
-start "" /wait "%CHROME%" --kiosk --user-data-dir="%TEMP%\profil_manon" http://127.0.0.1:5000
+start "" /wait "%CHROME%" --kiosk --autoplay-policy=no-user-gesture-required --user-data-dir="%TEMP%\profil_manon" http://127.0.0.1:5000
 
 :cleanup
 echo Fermeture serveur...

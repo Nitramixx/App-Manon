@@ -68,7 +68,7 @@ if not exist "%CHROME%" (
     goto cleanup
 )
 
-start "" /wait "%CHROME%" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --user-data-dir="%TEMP%\profil_manon_martin" "http://127.0.0.1:5000"
+start "" /wait "%CHROME%" --kiosk --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-session-crashed-bubble --user-data-dir="%TEMP%\profil_manon_martin" "http://127.0.0.1:5000"
 
 :cleanup
 echo Fermeture du serveur. La session Windows reste ouverte.

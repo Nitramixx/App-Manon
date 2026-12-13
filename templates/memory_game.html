@@ -121,6 +121,7 @@
         if (totalPairsFound === totalPairsToFind) {
             setTimeout(() => {
                 document.getElementById('win-message').style.display = 'block';
+                if (window.ManonVoix) ManonVoix.say('bravo');
                 // Petite animation de confettis ou scroll en bas
                 window.scrollTo(0, document.body.scrollHeight);
             }, 500);
