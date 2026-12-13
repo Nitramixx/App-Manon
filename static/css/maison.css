@@ -1,5 +1,5 @@
 /* Bouton maison : même icône, même taille, même place sur toutes les pages et tous les jeux. */
-.maison-btn,
+a.maison-btn,
 #home-btn.maison-btn {
     position: fixed;
     top: 12px;
@@ -21,7 +21,7 @@
     line-height: 1;
     border-right: 4px solid #fff;
 }
-.maison-btn img {
+a.maison-btn img {
     width: 72px;
     height: 72px;
     min-width: 72px;
