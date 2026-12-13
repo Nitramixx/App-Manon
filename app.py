@@ -135,6 +135,16 @@ def api_voiture_best():
     best = _update_game_best('voiture', score)
     return jsonify({'ok': True, 'best_score': best})
 
+@app.route('/api/games/ballons/best', methods=['POST'])
+def api_ballons_best():
+    payload = request.get_json(silent=True) or {}
+    try:
+        score = int(payload.get('score', 0))
+    except (TypeError, ValueError):
+        return jsonify({'ok': False}), 400
+    best = _update_game_best('ballons', score)
+    return jsonify({'ok': True, 'best_score': best})
+
 @app.route('/admin/games')
 def admin_games():
     data = load_data()
