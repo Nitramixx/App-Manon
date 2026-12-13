@@ -30,7 +30,7 @@
         </div>
         <div class="puzzle-tray-bar">
             <div class="puzzle-tray-controls">
-                <button type="button" onclick="location.reload()" class="btn-control puzzle-btn-icon" title="Mélanger" aria-label="Mélanger">🔀</button>
+                <button type="button" onclick="puzzleRemelange()" class="btn-control puzzle-btn-icon" title="Mélanger" aria-label="Mélanger">🔀</button>
                 <a href="{{ url_for('puzzle_menu') }}" class="btn-back puzzle-btn-icon" title="Changer" aria-label="Changer">⬅</a>
             </div>
             <div class="puzzle-tray" id="tray">
@@ -52,7 +52,7 @@
                 <img src="{{ url_for('static', filename=original_image.replace('static/', '')) }}" alt="Modèle">
             </div>
             <div class="puzzle-controls">
-                <button type="button" onclick="location.reload()" class="btn-control puzzle-btn-icon" title="Mélanger" aria-label="Mélanger">🔀</button>
+                <button type="button" onclick="puzzleRemelange()" class="btn-control puzzle-btn-icon" title="Mélanger" aria-label="Mélanger">🔀</button>
                 <a href="{{ url_for('puzzle_menu') }}" class="btn-back puzzle-btn-icon" title="Changer" aria-label="Changer">⬅</a>
             </div>
         </aside>
@@ -86,6 +86,27 @@
     let selectedPiece = null;
     let draggedPiece = null;
 
+    // Niveau adaptatif : « fini » ou « abandon » (sortie avant la fin) part au serveur.
+    const PARTIE = {{ partie_id|tojson }};
+    let won = false;
+    let remelange = false;
+    function envoyerResultat(resultat) {
+        const body = JSON.stringify({ partie: PARTIE, resultat: resultat });
+        try {
+            if (navigator.sendBeacon && navigator.sendBeacon('/api/puzzle/resultat', new Blob([body], { type: 'application/json' }))) return;
+        } catch (e) {}
+        fetch('/api/puzzle/resultat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+    }
+    window.puzzleRemelange = function () {
+        remelange = true;
+        location.href = location.pathname + '?suite=1';
+    };
+    window.addEventListener('pagehide', function () {
+        if (won || remelange) return;
+        if (window.ManonLog) ManonLog.event('partie', { jeu: 'puzzle', resultat: 'abandon', niveau: GRID });
+        envoyerResultat('abandon');
+    });
+
     function swapPieces(pieceA, pieceB) {
         const temp = document.createElement('div');
         pieceA.parentNode.insertBefore(temp, pieceA);
@@ -116,6 +137,10 @@
     }
 
     function showWin() {
+        if (won) return;
+        won = true;
+        envoyerResultat('fini');
+        if (window.ManonLog) ManonLog.event('partie', { jeu: 'puzzle', resultat: 'fini', niveau: GRID });
         winEl.style.display = 'flex';
         if (window.ManonVoix) ManonVoix.say('bravo');
         board.style.borderColor = '#4CAF50';

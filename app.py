@@ -4,6 +4,8 @@ import json
 import os
 import re
 import media_manager
+from services import puzzle_niveau
+from services.storage import update_db
 import unicodedata
 import random
 import datetime
@@ -1766,23 +1768,52 @@ PUZZLE_CACHE_FOLDER = 'static/cache/puzzle'
 
 @app.route('/admin/puzzle')
 def admin_puzzle():
-    data = load_data()
-    # Valeurs par défaut : 3x3 et mode "Click & Swap"
-    config = data.get('puzzle_config', {"difficulty": 3, "mode": "swap"})
-    return render_template('admin_puzzle.html', config=config)
+    # Niveau adaptatif (3×3 → 6×6), verrouillable comme les paliers Écriture.
+    config = puzzle_niveau.etat(load_data())
+    return render_template('admin_puzzle.html', config=config, niveaux=puzzle_niveau.NIVEAUX)
 
 @app.route('/admin/puzzle/save', methods=['POST'])
 def save_puzzle_config():
-    data = load_data()
-    difficulty = int(request.form.get('difficulty'))
-    mode = request.form.get('mode')
-    
-    data['puzzle_config'] = {
-        "difficulty": difficulty,
-        "mode": mode
-    }
-    save_data(data)
+    try:
+        level = int(request.form.get('level') or 3)
+    except ValueError:
+        level = 3
+    if level not in puzzle_niveau.NIVEAUX:
+        level = puzzle_niveau.NIVEAUX[0]
+    mode = request.form.get('mode') or 'swap'
+    if mode not in ('swap', 'drag', 'tray'):
+        mode = 'swap'
+    locked = request.form.get('locked') == 'on'
+
+    def mutate(db):
+        config = puzzle_niveau.etat(db)
+        config.update({'level': level, 'difficulty': level, 'mode': mode, 'locked': locked,
+                       'streak': 0, 'abandons': 0})
+        db['puzzle_config'] = config
+
+    update_db(mutate)
     return redirect(url_for('admin_puzzle'))
+
+
+@app.route('/api/puzzle/resultat', methods=['POST'])
+def api_puzzle_resultat():
+    """« fini » ou « abandon » (envoyé aussi par sendBeacon quand Manon quitte la page)."""
+    try:
+        payload = json.loads((request.get_data() or b'{}').decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    partie = str(payload.get('partie') or '')
+    resultat = str(payload.get('resultat') or '')
+    holder = {}
+
+    def mutate(db):
+        holder['config'], holder['compte'] = puzzle_niveau.terminer(db, partie, resultat)
+
+    update_db(mutate)
+    config = holder['config']
+    return jsonify({'ok': True, 'compte': holder['compte'], 'level': config['level']})
 
 # --- DANS app.py ---
 
@@ -1805,12 +1836,19 @@ def puzzle_menu():
 def puzzle_game(photo_id):
     data = load_data()
     
-    # 1. Récupérer la config et la photo
-    config = data.get('puzzle_config', {"difficulty": 3, "mode": "swap"})
-    grid_size = config['difficulty'] # ex: 3 pour 3x3
-    
+    # 1. Récupérer la photo, puis le niveau adaptatif (3×3 → 6×6)
     target_photo = next((p for p in data['photo'] if p['id'] == photo_id), None)
     if not target_photo: return "Photo introuvable", 404
+
+    started = {}
+
+    def _start(db):
+        started['config'], started['partie'] = puzzle_niveau.commencer(
+            db, suite=request.args.get('suite') == '1')
+
+    update_db(_start)
+    config = started['config']
+    grid_size = config['level']
 
     # 2. Préparer le dossier cache (Option A)
     # On vide le dossier cache pour ne pas mélanger avec l'ancien puzzle
@@ -1897,7 +1935,9 @@ def puzzle_game(photo_id):
                            board_h=board_h,
                            tile_w=tile_w,
                            tile_h=tile_h,
-                           orientation=orientation)
+                           orientation=orientation,
+                           partie_id=started['partie'],
+                           photo_id=photo_id)
 
 from blueprints.logger import logger_bp
 from blueprints.mots import mots_bp
