@@ -73,8 +73,10 @@
       background: #fff; border: 3px solid #fff;
       box-shadow: 0 4px 0 rgba(15,23,42,.12);
       cursor: pointer; padding: 6px 8px; overflow: hidden;
-      font-weight: 900; user-select: none; touch-action: manipulation;
+      font-weight: 900; user-select: none; touch-action: none;
     }
+    .card.dragging { z-index: 60; transition: none; box-shadow: 0 14px 24px rgba(15,23,42,.25); }
+    .card.gliding { transition: transform .32s ease-out; z-index: 55; }
     .card.red { color: #e11d48; }
     .card.black { color: #1e293b; }
     .card.face-down {
@@ -291,6 +293,7 @@
       document.getElementById("bravo").classList.add("show");
       beep(880);
       if (window.ManonVoix) ManonVoix.say("bravo");
+      if (window.ManonLog) ManonLog.event("partie", { jeu: "cartes", resultat: "fini" });
     }
   }
 
@@ -305,6 +308,7 @@
       return el;
     }
     el.innerHTML = cardFace(card);
+    el.dataset.cardId = card.id;
     el.dataset.source = loc.source;
     if (loc.column !== undefined) el.dataset.column = String(loc.column);
     if (loc.index !== undefined) el.dataset.index = String(loc.index);
@@ -378,26 +382,72 @@
     });
   }
 
+  function cardEl(id) {
+    return document.querySelector('.card[data-card-id="' + id + '"]');
+  }
+
+  /* La carte glisse doucement de là où elle était (ou de là où Manon l'a lâchée) jusqu'à sa place. */
   function applyMove(move, type, index) {
+    const before = {};
+    move.cards.forEach((card) => {
+      const el = cardEl(card.id);
+      if (el) before[card.id] = el.getBoundingClientRect();
+    });
     saveHistory();
     removeFromSource(move);
     if (type === "foundation") state.foundations[index].push(move.cards[0]);
     else state.tableau[index].push.apply(state.tableau[index], move.cards);
     flipTops();
     render();
+    move.cards.forEach((card) => {
+      const el = cardEl(card.id);
+      const from = before[card.id];
+      if (!el || !from) return;
+      const to = el.getBoundingClientRect();
+      el.style.transform = "translate(" + (from.left - to.left) + "px," + (from.top - to.top) + "px)";
+      void el.offsetWidth;
+      el.classList.add("gliding");
+      el.style.transform = "";
+      setTimeout(() => el.classList.remove("gliding"), 360);
+    });
     beep(type === "foundation" ? 740 : 520);
   }
 
-  function playLocation(location, el) {
+  function playLocation(location, el, dropAt) {
     const move = buildMove(location);
-    if (!move) { wiggle(el); return; }
+    if (!move) { wiggle(el); return false; }
+    // Lâchée sur une place valide : elle y va. Sinon : fondation, puis colonne.
+    if (dropAt) {
+      const target = dropTarget(dropAt.x, dropAt.y);
+      if (target && target.type === "foundation" && canMoveToFoundation(move.cards, target.index)) {
+        applyMove(move, "foundation", target.index); return true;
+      }
+      if (target && target.type === "tableau" && !sameColumn(move, target.index) && canMoveToTableau(move.cards, target.index)) {
+        applyMove(move, "tableau", target.index); return true;
+      }
+    }
     if (move.cards.length === 1) {
       const foundationIndex = state.foundations.findIndex((_, index) => canMoveToFoundation(move.cards, index));
-      if (foundationIndex !== -1) { applyMove(move, "foundation", foundationIndex); return; }
+      if (foundationIndex !== -1) { applyMove(move, "foundation", foundationIndex); return true; }
     }
     const tableauIndex = state.tableau.findIndex((_, index) => !sameColumn(move, index) && canMoveToTableau(move.cards, index));
-    if (tableauIndex !== -1) { applyMove(move, "tableau", tableauIndex); return; }
-    wiggle(el);
+    if (tableauIndex !== -1) { applyMove(move, "tableau", tableauIndex); return true; }
+    if (!dropAt) wiggle(el);
+    return false;
+  }
+
+  function dropTarget(x, y) {
+    const slots = document.querySelectorAll("#foundations .slot");
+    for (let i = 0; i < slots.length; i++) {
+      const r = slots[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { type: "foundation", index: i };
+    }
+    const columns = document.querySelectorAll("#tableau .column");
+    for (let i = 0; i < columns.length; i++) {
+      const r = columns[i].getBoundingClientRect();
+      if (x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 20) return { type: "tableau", index: i };
+    }
+    return null;
   }
 
   function eachPlayable(cb) {
@@ -452,18 +502,63 @@
     el.classList.remove("bad");
     void el.offsetWidth;
     el.classList.add("bad");
-    beep(160);
   }
 
-  document.getElementById("tableau").addEventListener("click", (e) => {
+  /* Glisser libre : Manon lâche la carte n'importe où, elle part toute seule à une place
+     valide. Sans place valide, elle revient doucement, sans son d'erreur. Un tap marche aussi. */
+  let drag = null;
+  function draggedEls(loc) {
+    if (loc.source !== "tableau") {
+      const el = document.querySelector('#waste .card[data-source]');
+      return el ? [el] : [];
+    }
+    const col = document.querySelectorAll("#tableau .column")[loc.column];
+    return col ? Array.from(col.querySelectorAll(".card")).slice(loc.index) : [];
+  }
+  function onPointerDown(e) {
     const card = e.target.closest(".card[data-source]");
-    if (!card) return;
-    playLocation(locationFrom(card), card);
-  });
-  document.getElementById("waste").addEventListener("click", (e) => {
-    const card = e.target.closest(".card[data-source]");
-    if (!card) return;
-    playLocation(locationFrom(card), card);
+    if (!card || (e.button !== undefined && e.button > 0)) return;
+    const loc = locationFrom(card);
+    drag = { loc, card, x: e.clientX, y: e.clientY, moved: false, els: draggedEls(loc), id: e.pointerId };
+    try { card.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function onPointerMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 10) return;
+    if (!drag.moved) {
+      if (!buildMove(drag.loc)) { drag = null; return; }
+      drag.moved = true;
+      drag.els.forEach((el) => el.classList.add("dragging"));
+    }
+    drag.els.forEach((el) => { el.style.transform = "translate(" + dx + "px," + dy + "px)"; });
+  }
+  function onPointerUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const current = drag;
+    drag = null;
+    if (!current.moved) { playLocation(current.loc, current.card); return; }
+    current.els.forEach((el) => el.classList.remove("dragging"));
+    if (playLocation(current.loc, current.card, { x: e.clientX, y: e.clientY })) return;
+    // Aucune place : retour en douceur à sa place.
+    current.els.forEach((el) => {
+      el.classList.add("gliding");
+      el.style.transform = "";
+      setTimeout(() => el.classList.remove("gliding"), 360);
+    });
+  }
+  function onPointerCancel() {
+    if (!drag) return;
+    drag.els.forEach((el) => { el.classList.remove("dragging"); el.style.transform = ""; });
+    drag = null;
+  }
+  ["tableau", "waste"].forEach((id) => {
+    const zone = document.getElementById(id);
+    zone.addEventListener("pointerdown", onPointerDown);
+    zone.addEventListener("pointermove", onPointerMove);
+    zone.addEventListener("pointerup", onPointerUp);
+    zone.addEventListener("pointercancel", onPointerCancel);
   });
   document.getElementById("stock").addEventListener("click", drawFromStock);
   document.getElementById("hint").addEventListener("click", () => {

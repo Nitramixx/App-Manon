@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <script src="/static/js/voix.js"></script>
+  <link rel="stylesheet" href="/static/css/maison.css"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
+  <title>Trier les cartes</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #d1fae5, #bae6fd);
+      user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    #progress {
+      position: fixed; top: 22px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 10px; padding: 12px 20px; z-index: 20;
+      background: rgba(255,255,255,.85); border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.12);
+    }
+    #progress i { width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; display: block; }
+    #progress i.done { background: #34d399; }
+    .pile {
+      position: fixed; bottom: 24px; width: 42vw; height: 36vh;
+      border-radius: 32px; border: 6px dashed rgba(255,255,255,.95);
+      display: flex; align-items: center; justify-content: center; flex-direction: column;
+      font-size: 5rem; line-height: 1; transition: transform .2s, background .2s;
+    }
+    #pile-rouge { left: 4vw; background: rgba(254,205,211,.75); color: #e11d48; }
+    #pile-noir { right: 4vw; background: rgba(203,213,225,.75); color: #1e293b; }
+    .pile.glow { transform: scale(1.04); background: rgba(255,255,255,.85); }
+    .pile .count { font-size: 2.4rem; font-weight: 900; margin-top: 8px; }
+    #card {
+      position: fixed; left: 50%; top: 13vh; width: 200px; height: 280px; margin-left: -100px;
+      background: #fff; border-radius: 24px; border: 6px solid #fff;
+      box-shadow: 0 10px 0 rgba(15,23,42,.12), 0 18px 30px rgba(15,23,42,.18);
+      display: flex; align-items: center; justify-content: center; flex-direction: column;
+      font-weight: 900; cursor: grab; z-index: 30; touch-action: none;
+    }
+    #card.red { color: #e11d48; }
+    #card.black { color: #1e293b; }
+    #card .rank { font-size: 4rem; line-height: 1; }
+    #card .suit { font-size: 7rem; line-height: 1; }
+    #card.glide { transition: transform .45s ease-in-out; }
+    #card.hidden { display: none; }
+    #bravo {
+      position: fixed; inset: 0; z-index: 80; background: rgba(255,255,255,.75);
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 22px;
+    }
+    #bravo.show { display: flex; }
+    #bravo .party { font-size: 8rem; }
+    #again {
+      width: 170px; height: 116px; border: none; border-radius: 28px; font-size: 3rem;
+      background: #86efac; box-shadow: 0 6px 0 #4ade80; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <a id="home-btn" class="maison-btn" href="/jeux" title="Jeux" data-log-id="jeu-tri-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <div id="progress" aria-hidden="true"></div>
+  <div class="pile" id="pile-rouge" data-log-id="jeu-tri-rouge"><span>♥ ♦</span><span class="count" id="count-rouge">0</span></div>
+  <div class="pile" id="pile-noir" data-log-id="jeu-tri-noir"><span>♣ ♠</span><span class="count" id="count-noir">0</span></div>
+  <div id="card" data-log-id="jeu-tri-carte"><span class="rank"></span><span class="suit"></span></div>
+  <div id="bravo" aria-hidden="true">
+    <div class="party">🎉</div>
+    <button type="button" id="again" data-log-id="jeu-tri-rejouer" aria-label="Rejouer">🔄</button>
+  </div>
+
+  <script>
+  /* Trier les cartes : une grande carte à la fois, deux tas (rouge / noir).
+     Un tap envoie la carte sur le bon tas. Glisser : l'aimant est large (moitié de l'écran) ;
+     posée sur le mauvais tas, la carte glisse doucement vers le bon. Jamais d'erreur affichée. */
+  (function () {
+    const TOTAL = 10;
+    const SUITS = [
+      { symbol: "♥", color: "red" }, { symbol: "♦", color: "red" },
+      { symbol: "♣", color: "black" }, { symbol: "♠", color: "black" },
+    ];
+    const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+    const cardEl = document.getElementById("card");
+    const progress = document.getElementById("progress");
+    const piles = { red: document.getElementById("pile-rouge"), black: document.getElementById("pile-noir") };
+    const counts = { red: document.getElementById("count-rouge"), black: document.getElementById("count-noir") };
+    let deck = [];
+    let placed = 0;
+    let busy = false;
+    let finished = false;
+    let tally = { red: 0, black: 0 };
+    let drag = null;
+
+    function beep(freq) {
+      try {
+        const ctx = window.__a || (window.__a = new (window.AudioContext || window.webkitAudioContext)());
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = freq; g.gain.value = 0.07;
+        o.connect(g); g.connect(ctx.destination); o.start();
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+        o.stop(ctx.currentTime + 0.22);
+      } catch (e) {}
+    }
+
+    function newDeck() {
+      // 5 rouges et 5 noires, mélangées.
+      const cards = [];
+      for (let i = 0; i < TOTAL; i++) {
+        const pool = SUITS.filter((s) => s.color === (i % 2 ? "black" : "red"));
+        const suit = pool[Math.floor(Math.random() * pool.length)];
+        cards.push({ suit: suit.symbol, color: suit.color, rank: RANKS[Math.floor(Math.random() * RANKS.length)] });
+      }
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      return cards;
+    }
+
+    function drawProgress() {
+      progress.replaceChildren();
+      for (let i = 0; i < TOTAL; i++) {
+        const dot = document.createElement("i");
+        if (i < placed) dot.className = "done";
+        progress.append(dot);
+      }
+      counts.red.textContent = String(tally.red);
+      counts.black.textContent = String(tally.black);
+    }
+
+    function showCard() {
+      const card = deck[placed];
+      cardEl.className = card.color;
+      cardEl.querySelector(".rank").textContent = card.rank;
+      cardEl.querySelector(".suit").textContent = card.suit;
+      cardEl.style.transform = "";
+      busy = false;
+    }
+
+    function offsetTo(pile) {
+      const c = cardEl.getBoundingClientRect();
+      const p = pile.getBoundingClientRect();
+      const base = cardEl.style.transform.match(/translate\(([-\d.]+)px, ?([-\d.]+)px\)/);
+      const bx = base ? parseFloat(base[1]) : 0;
+      const by = base ? parseFloat(base[2]) : 0;
+      return {
+        x: bx + (p.left + p.width / 2) - (c.left + c.width / 2),
+        y: by + (p.top + p.height / 2) - (c.top + c.height / 2),
+      };
+    }
+
+    function glideTo(pile, then) {
+      const to = offsetTo(pile);
+      cardEl.classList.add("glide");
+      cardEl.style.transform = "translate(" + to.x + "px," + to.y + "px) scale(.6)";
+      pile.classList.add("glow");
+      setTimeout(() => {
+        pile.classList.remove("glow");
+        cardEl.classList.remove("glide");
+        then();
+      }, 470);
+    }
+
+    function place(chosen) {
+      if (busy || finished) return;
+      busy = true;
+      const card = deck[placed];
+      const right = card.color;
+      const finish = () => {
+        tally[right] += 1;
+        placed += 1;
+        beep(right === "red" ? 660 : 520);
+        if (window.ManonVoix) ManonVoix.say(right === "red" ? "rouge" : "noir");
+        drawProgress();
+        if (placed >= TOTAL) { win(); return; }
+        cardEl.classList.add("hidden");
+        setTimeout(() => { cardEl.classList.remove("hidden"); showCard(); }, 650);
+      };
+      if (chosen === right) glideTo(piles[right], finish);
+      else glideTo(piles[chosen], () => glideTo(piles[right], finish));
+    }
+
+    function win() {
+      finished = true;
+      cardEl.classList.add("hidden");
+      document.getElementById("bravo").classList.add("show");
+      beep(880);
+      if (window.ManonLog) ManonLog.event("partie", { jeu: "tri", resultat: "fini" });
+      // « Rouge ! » / « Noir ! » d'abord, puis « Bravo Manon ! ».
+      setTimeout(() => { if (window.ManonVoix) ManonVoix.say("bravo"); }, 900);
+    }
+
+    function start() {
+      deck = newDeck();
+      placed = 0;
+      finished = false;
+      tally = { red: 0, black: 0 };
+      document.getElementById("bravo").classList.remove("show");
+      cardEl.classList.remove("hidden");
+      drawProgress();
+      showCard();
+    }
+
+    cardEl.addEventListener("pointerdown", (e) => {
+      if (busy || finished) return;
+      drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+      try { cardEl.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    cardEl.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 10) return;
+      drag.moved = true;
+      cardEl.style.transform = "translate(" + dx + "px," + dy + "px)";
+      const side = e.clientX < window.innerWidth / 2 ? "red" : "black";
+      piles.red.classList.toggle("glow", side === "red");
+      piles.black.classList.toggle("glow", side === "black");
+    });
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved;
+      drag = null;
+      piles.red.classList.remove("glow");
+      piles.black.classList.remove("glow");
+      if (!moved) { place(deck[placed].color); return; }
+      // Aimant large : la moitié de l'écran où la carte est lâchée.
+      place(e.clientX < window.innerWidth / 2 ? "red" : "black");
+    }
+    cardEl.addEventListener("pointerup", release);
+    cardEl.addEventListener("pointercancel", release);
+    // Taper un tas pose la carte dessus (et la carte file vers le bon tas si besoin).
+    piles.red.addEventListener("click", () => place("red"));
+    piles.black.addEventListener("click", () => place("black"));
+    document.getElementById("again").addEventListener("click", start);
+
+    window.addEventListener("pagehide", () => {
+      if (!finished && placed > 0 && window.ManonLog) ManonLog.event("partie", { jeu: "tri", resultat: "abandon" });
+    });
+
+    start();
+  })();
+  </script>
+<script src="/static/js/logger.js"></script>
+</body>
+</html>
