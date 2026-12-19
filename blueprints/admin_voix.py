@@ -22,7 +22,9 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from config_ia import (
+    COMPTER_FENETRE,
     COMPTER_MAX,
+    COMPTER_REUSSITES,
     DEFAULT_VOICE_SLUG,
     PALIER_ORDER,
     PALIERS,
@@ -32,7 +34,8 @@ from config_ia import (
 from services import tts_mistral
 from services.audio_catalog import active_slug
 from services.catalog import words_for
-from services.compter import PHASES, compter_state
+from services.compter import SENSIBILITES, compter_state
+from services.compter import normalize as normalize_compter
 from services.mots_flow import mots_state
 from services.storage import load_db, update_db
 
@@ -333,11 +336,11 @@ def paliers_lock():
     return redirect(url_for("admin_extra.paliers"))
 
 
-_COMPTER_PHASE_LABELS = {
-    "voir": "voir — elle regarde la quantité",
-    "compter": "compter — elle met dans le panier",
-    "donne": "donne-moi — avec les emplacements",
-    "sonde": "donne-moi — sans aide",
+_COMPTER_GENRES = {
+    "regarde": "Regarde (la voix montre)",
+    "repete": "Répète après moi",
+    "donne": "Donne-moi (elle décide seule)",
+    "montre": "Montre-moi (deux assiettes)",
 }
 
 
@@ -347,18 +350,19 @@ def compter_admin():
     return render_template(
         "admin_compter.html",
         state=state,
-        phases=PHASES,
-        phase_labels=_COMPTER_PHASE_LABELS,
+        genres=_COMPTER_GENRES,
+        sensibilites=SENSIBILITES,
         knower_max=COMPTER_MAX,
+        reussites=COMPTER_REUSSITES,
+        fenetre=COMPTER_FENETRE,
     )
 
 
 @admin_bp.route("/admin/compter/lock", methods=["POST"])
 def compter_lock():
     locked = request.form.get("locked") == "on"
-    phase = request.form.get("phase") or "voir"
-    if phase not in PHASES:
-        phase = "voir"
+    micro = request.form.get("micro") == "on"
+    sensibilite = request.form.get("sensibilite")
     try:
         knower = int(request.form.get("knower") or 0)
     except (TypeError, ValueError):
@@ -368,10 +372,12 @@ def compter_lock():
     def mutate(db):
         state = compter_state(db)
         state["locked"] = locked
-        state["knower"] = knower
-        state["phase"] = "voir" if knower >= COMPTER_MAX else phase
-        state["window"] = []
-        db["compter"] = state
+        if state["knower"] != knower:
+            state["knower"] = knower
+            state["window"] = []
+        state["micro"] = micro
+        state["sensibilite"] = sensibilite
+        db["compter"] = normalize_compter(state)
 
     update_db(mutate)
     flash("Progression du comptage mise à jour.", "ok")

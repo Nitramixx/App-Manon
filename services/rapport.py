@@ -199,7 +199,7 @@ def niveaux_actuels(db):
     ballons = games.get("ballons") if isinstance(games.get("ballons"), dict) else {}
     niveaux = {
         "Écriture (palier)": mots.get("palier") or "—",
-        "Compter": "{} (phase {})".format(compter.get("knower"), compter.get("phase"))
+        "Compter": "sait donner jusqu'à {}".format(compter.get("knower") or 0)
         if compter else "—",
         "Puzzle": "{0} × {0}".format(puzzle.get("level") or puzzle.get("difficulty") or 3),
         "Ballons (record)": int(ballons.get("best_score") or 0),

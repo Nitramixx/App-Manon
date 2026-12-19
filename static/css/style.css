@@ -1340,288 +1340,206 @@ header {
     75% { transform: translateX(10px); }
 }
 
-/* --- COMPTER --- */
-.compter-pick {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    max-width: 860px;
-    margin: 0 auto 40px;
+/* --- COMPTER : quelqu'un a faim, on lui donne à manger --- */
+.compter-qui { border: none; font-family: inherit; text-transform: inherit; cursor: pointer; touch-action: manipulation; }
+.compter-perso { display: block; width: 100%; height: 100%; }
+.compter-portrait { padding: 10px; box-sizing: border-box; }
+.compter-portrait svg { max-width: 290px; max-height: 250px; }
+.card-link .porte-image img.compter-photo, img.compter-photo {
+    width: 220px;
+    height: 220px;
+    max-width: none;
+    margin: auto;
+    border: 8px solid #fff;
+    border-radius: 50%;
+    box-sizing: border-box;
+    object-fit: cover;
 }
+.compter-perso .oeil-content, .compter-perso .bouche-content { display: none; }
+.est-content .oeil-content, .est-content .bouche-content { display: inline; }
+.est-content .oeil-ouvert, .est-content .bouche-faim { display: none; }
 
-.compter-theme[data-theme="ballons"] { background: #fce7f3; }
-.compter-theme[data-theme="etoiles"] { background: #fef9c3; }
-.compter-theme[data-theme="chats"] { background: #ffedd5; }
-.compter-theme[data-theme="photos"] { background: #e0f2fe; }
+#compter-play { display: flex; flex-direction: column; justify-content: center; gap: 24px; min-height: calc(100vh - 140px); padding-bottom: 24px; box-sizing: border-box; }
+#compter-play[hidden], #compter-pick[hidden] { display: none; }
+header:has(+ main #compter-play) { margin-bottom: 20px; }
 
-.compter-theme,
-.compter-look,
-.compter-object,
-.compter-done {
-    touch-action: manipulation;
-    user-select: none;
-    -webkit-user-select: none;
-}
+.compter-avance { height: 12px; border-radius: 12px; background: #fff; overflow: hidden; }
+.compter-avance i { display: block; width: 0; height: 100%; border-radius: 12px; background: #86efac; transition: width .5s; }
 
-.compter-theme {
+.compter-scene {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 200px;
-    border: none;
-    border-radius: 28px;
-    background: #fff;
+    gap: 24px;
+    min-height: clamp(330px, 46vh, 480px);
+    box-sizing: border-box;
+    padding: 24px 30px;
+    border: 6px solid #fff;
+    border-radius: 40px;
+    background: #bbf7d0;
     box-shadow: var(--shadow-soft);
-    font: inherit;
-    font-weight: 900;
-    font-size: 1.8rem;
-    color: #333;
     cursor: pointer;
 }
+.compter-scene.est-princesse { background: linear-gradient(180deg, #e0f2fe 0 13%, #bae6fd 13% 100%); border-radius: 40px 40px 90px 90px; }
+.compter-scene.est-lapin { background: linear-gradient(180deg, #dcfce7 0 62%, #bbf7d0 62% 100%); }
+.compter-scene.est-famille { background: #fde2e6; }
+.compter-place { flex: none; width: 300px; height: 250px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 50%; background: none; touch-action: manipulation; }
+button.compter-place { cursor: pointer; }
+/* Il a de quoi manger : on peut le toucher pour dire « c'est fini ». */
+.compter-place.pret { animation: compter-pret 1.4s ease-in-out infinite; }
+.compter-place.saute { animation: compter-saute .45s ease; }
+#compter-party-perso { margin: 0 auto 10px; }
 
-.compter-theme-icon {
-    font-size: 7rem;
-    line-height: 1;
-}
-
-.compter-theme img {
-    width: 140px;
-    height: 140px;
-    object-fit: cover;
-    border-radius: 20px;
-}
-
-.compter-cue {
+.compter-assiette {
+    flex: 1;
+    min-height: 170px;
+    box-sizing: border-box;
+    padding: 20px;
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 148px;
-    height: 148px;
-    border-radius: 50%;
-    box-shadow: var(--shadow-soft);
-}
-
-#compter-cue[hidden] {
-    display: none;
-}
-
-.compter-cue.is-listen {
-    background: #dbeafe;
-    color: #1e3a8a;
-    animation: compter-cue-pulse 1.3s ease-in-out infinite;
-}
-
-.compter-cue.is-touch {
-    background: #fde68a;
-    color: #92400e;
-}
-
-.compter-cue.is-press {
-    background: #bbf7d0;
-    color: #14532d;
-    animation: compter-cue-pulse 0.9s ease-in-out infinite;
-}
-
-#compter-cue-icon {
-    font-size: 5.2rem;
-    line-height: 1;
-}
-
-.compter-dots {
-    display: flex;
     justify-content: center;
     gap: 14px;
-    min-height: 22px;
+    border-radius: 85px;
+    background: rgba(255, 255, 255, .6);
 }
-
-.compter-dot {
-    width: 18px;
-    height: 18px;
+.compter-creux {
+    width: 116px;
+    height: 116px;
+    flex: 0 1 116px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 5px dashed #f472b6;
     border-radius: 50%;
-    background: #fbc4cb;
-}
-
-.compter-dot.now {
-    background: #f472b6;
-    transform: scale(1.25);
-}
-
-.compter-dot.done {
-    background: #86efac;
-}
-
-.compter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-}
-
-#compter-play {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 22px;
-    max-width: 980px;
-    min-height: calc(100vh - 220px);
-    margin: 0 auto 32px;
-    padding: 28px 22px 32px;
-    border-radius: 40px;
-    background: linear-gradient(180deg, #fff7fb 0%, #fff 42%, #f0fdf4 100%);
-    box-shadow: var(--shadow-soft);
-}
-
-#compter-play[hidden],
-#compter-pile[hidden],
-#compter-basket[hidden],
-#compter-done[hidden] {
-    display: none;
-}
-
-#compter-play.is-listening .compter-object,
-#compter-play.is-listening .compter-look,
-#compter-play.is-listening .compter-done {
-    pointer-events: none;
-    opacity: 0.4;
-    animation: none;
-}
-
-.compter-look {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    justify-content: center;
-    align-items: center;
-    min-width: min(100%, 320px);
-    min-height: 220px;
-    padding: 20px;
-    border: none;
-    border-radius: 32px;
     background: #fff;
-    box-shadow: var(--shadow-soft);
-    cursor: pointer;
 }
+.compter-creux.plein, .compter-creux.sans-trace { border-color: transparent; }
+.compter-creux img { width: 88px; height: 88px; object-fit: contain; }
+.compter-creux.pose { border-color: transparent; animation: compter-pose .3s ease; }
+.compter-assiette.ensemble .compter-creux img { animation: compter-saute .5s ease; }
+.compter-assiette.mange .compter-creux { transform: translateX(-140px) scale(.1); opacity: 0; transition: transform .55s ease-in, opacity .55s; }
 
-.compter-object {
-    width: 132px;
-    height: 132px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+.compter-reserve { display: flex; justify-content: center; gap: 18px; min-height: 140px; transition: opacity .3s; }
+.compter-reserve.attend, .compter-reserve.range { opacity: 0; pointer-events: none; }
+.compter-aliment {
+    width: 136px;
+    height: 136px;
+    padding: 0;
     border: none;
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 8px 0 #fbcfe8, var(--shadow-soft);
-    font-size: 4.4rem;
-    line-height: 1;
-    padding: 0;
     cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
 }
+.compter-aliment img, .compter-volant { width: 96px; height: 96px; object-fit: contain; pointer-events: none; }
+.compter-aliment img { display: block; margin: auto; }
+.compter-aliment:active { transform: scale(.94); }
+/* La place reste vide : les autres ne bougent pas sous le doigt. */
+.compter-aliment.parti { visibility: hidden; }
+.compter-aliment.appelle { animation: compter-appelle 1.6s ease; }
+.compter-volant { position: fixed; z-index: 70; transform: translate(-50%, -50%); }
 
-span.compter-object {
-    cursor: default;
-    box-shadow: none;
-    background: transparent;
-}
+.compter-main { position: fixed; z-index: 80; font-size: 5rem; line-height: 1; pointer-events: none; transform: translate(-40%, 40px); filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+.compter-main.donne { animation: compter-main 2.2s ease-in-out forwards; }
+.compter-main.touche { animation: compter-touche 2.4s ease-in-out forwards; }
+.compter-main.tape { animation: compter-touche 1.3s ease-in-out forwards; }
 
-.compter-object img {
-    width: 96px;
-    height: 96px;
-    object-fit: cover;
-    border-radius: 20px;
-    pointer-events: none;
-}
+/* Assiette : toucher ce qui est dedans le rend. */
+.mode-donne .compter-creux.plein { cursor: pointer; }
+.compter-creux.compte { animation: compter-compte .7s ease; }
+.compter-creux.surplus { box-shadow: 0 0 0 7px #fde047; }
 
-.compter-object.is-next {
-    box-shadow: 0 0 0 8px #fde68a, 0 8px 0 #f59e0b;
-    animation: compter-bounce 0.7s ease-in-out infinite;
-}
+.compter-signe { font-size: 6rem; line-height: 1; }
 
-.compter-object.wiggle {
-    animation: writing-wiggle 0.35s ease;
-}
-
-.compter-object.just-landed {
-    animation: compter-pop 0.35s ease;
-}
-
-.compter-object.is-in {
-    cursor: default;
-}
-
-.compter-basket {
-    width: 100%;
-    min-height: 176px;
-    box-sizing: border-box;
+/* « Répète » : la bouche grossit avec sa voix, puis devient une étoile. */
+.compter-scene { position: relative; }
+.compter-bouche {
+    position: absolute;
+    left: 250px;
+    top: 14px;
+    width: 130px;
+    height: 130px;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
-    border-radius: 36px;
-    background: #fff7ed;
-    box-shadow: inset 0 8px 0 #fdba74;
-}
-
-.compter-basket.boop {
-    animation: compter-pop 0.3s ease;
-}
-
-.compter-ghost {
-    width: 132px;
-    height: 132px;
-    box-sizing: border-box;
+    border: 6px solid #f472b6;
     border-radius: 50%;
-    background: rgba(253, 186, 116, 0.25);
-    box-shadow: inset 0 0 0 4px #fdba74;
-}
-
-.compter-ghost.filled {
-    display: none;
-}
-
-.compter-done.is-ready {
-    outline: 6px solid #22c55e;
-    outline-offset: 4px;
-    animation: compter-bounce 0.7s ease-in-out infinite;
-}
-
-.compter-done {
-    width: min(70vw, 280px);
-    min-height: 160px;
-    border: none;
-    border-radius: 48px;
-    background: #bbf7d0;
-    font: inherit;
-    font-size: 5.5rem;
+    background: #fff;
+    box-shadow: 0 0 0 calc(var(--voix, 0) * 26px) rgba(244, 114, 182, .35);
+    font-size: 4.2rem;
     line-height: 1;
+    pointer-events: none;
+}
+.compter-bouche[hidden] { display: none; }
+.compter-bouche span { transform: scale(calc(1 + var(--voix, 0) * .35)); }
+.compter-bouche.ecoute { animation: compter-ecoute 1.5s ease-in-out infinite; }
+.compter-bouche.entendu { border-color: #22c55e; background: #dcfce7; box-shadow: none; animation: compter-pose .35s ease; }
+.compter-bouche.rappel { animation: compter-pose .3s ease; }
+.compter-reserve.ecoute .compter-aliment { opacity: .45; }
+
+/* « Montre-moi » : deux assiettes. */
+.compter-assiette.deux { padding: 0; gap: 26px; background: none; border-radius: 0; align-items: stretch; }
+.compter-choix {
+    flex: 1 1 0;
+    min-height: 250px;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    border: 7px solid #f9a8d4;
+    border-radius: 48px;
+    background: #fff;
+    box-shadow: 0 12px 0 #f9a8d4;
     cursor: pointer;
+    touch-action: manipulation;
+    transition: opacity .3s;
+}
+.compter-choix:active { transform: translateY(8px); box-shadow: 0 4px 0 #f9a8d4; }
+.compter-choix img { width: 84px; height: 84px; object-fit: contain; pointer-events: none; }
+.compter-choix.appelle { animation: compter-assiette 1.2s ease; }
+.compter-choix.choisie { border-color: #86efac; box-shadow: 0 12px 0 #86efac; }
+.compter-choix.ecartee { opacity: .15; pointer-events: none; }
+.compter-assiette.ensemble .compter-choix.choisie img { animation: compter-saute .5s ease; }
+.compter-assiette.mange .compter-choix img { transform: translateX(-140px) scale(.1); opacity: 0; transition: transform .55s ease-in, opacity .55s; }
+
+@keyframes compter-assiette { 0%, 100% { transform: none; } 30%, 60% { transform: scale(1.04); border-color: #fde047; } 45% { transform: none; border-color: #fde047; } }
+@keyframes compter-pret { 0%, 100% { transform: none; } 50% { transform: scale(1.06); } }
+@keyframes compter-ecoute { 0%, 100% { transform: none; } 50% { transform: scale(1.08); } }
+@keyframes compter-compte { 0%, 100% { transform: none; box-shadow: none; } 35% { transform: scale(1.22); box-shadow: 0 0 0 8px #fde047; } }
+@keyframes compter-touche {
+    0% { opacity: 0; transform: translate(-40%, 60px); }
+    20%, 45%, 70% { opacity: 1; transform: translate(-40%, 0) scale(1); }
+    32%, 57% { opacity: 1; transform: translate(-40%, 0) scale(.82); }
+    100% { opacity: 0; transform: translate(-40%, 20px); }
 }
 
-#compter-party .compter-done {
-    margin-top: 18px;
+@keyframes compter-main {
+    0% { opacity: 0; transform: translate(-40%, 70px); }
+    25%, 55% { opacity: 1; transform: translate(-40%, 10px) scale(1); }
+    40% { opacity: 1; transform: translate(-40%, 10px) scale(.82); }
+    85% { opacity: 1; transform: translate(-40%, -230px); }
+    100% { opacity: 0; transform: translate(-40%, -230px); }
 }
-
-@keyframes compter-bounce {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-12px); }
+@keyframes compter-appelle {
+    0%, 100% { box-shadow: 0 8px 0 #fbcfe8, var(--shadow-soft); transform: none; }
+    30%, 70% { box-shadow: 0 0 0 9px #fde047, var(--shadow-soft); transform: translateY(-10px); }
+    50% { transform: none; }
 }
-
-@keyframes compter-pop {
-    0% { transform: scale(0.8); }
-    60% { transform: scale(1.08); }
+@keyframes compter-saute {
+    0%, 100% { transform: none; }
+    40% { transform: translateY(-18px) scale(1.05); }
+}
+@keyframes compter-pose {
+    0% { transform: scale(.8); }
+    60% { transform: scale(1.12); }
     100% { transform: scale(1); }
 }
-
-@keyframes compter-cue-pulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.04); }
-}
-
 /* --- ACCUEIL À TROIS PORTES (et pages École, Regarder, Jeux) --- */
 header:has(+ main .accueil) { margin-bottom: 20px; }
 main:has(> .accueil) { display: flex; flex-direction: column; max-width: max(1200px, 78vw); }
@@ -1725,4 +1643,3 @@ main:has(> .accueil) { display: flex; flex-direction: column; max-width: max(120
 
 .puzzle-win { flex-direction: column; gap: 20px; }
 .puzzle-win-choix { pointer-events: auto; background: rgba(253, 242, 248, 0.9); }
-#compter-party .writing-party-emoji + .compter-row { margin-bottom: 10px; }

@@ -12,37 +12,94 @@
       {% endfor %}
     </select>
   </label>
-  <label>Étape du nombre en cours
-    <select name="phase">
-      {% for phase in phases %}
-      <option value="{{ phase }}" {% if state.phase == phase %}selected{% endif %}>{{ phase_labels[phase] }}</option>
-      {% endfor %}
-    </select>
-  </label>
+  {% if state.knower < knower_max %}
+  <p>Nombre en cours : <strong>{{ state.knower + 1 }}</strong>. « Donne-moi » justes du premier coup :
+    <strong>{{ state.window|selectattr('premier')|list|length }}</strong> sur les {{ state.window|length }} derniers.
+    Il en faut {{ reussites }} sur {{ fenetre }}, sur deux jours différents.</p>
+  {% endif %}
   <label class="check">
     <input type="checkbox" name="locked" {% if state.locked %}checked{% endif %}>
     Verrouiller (pas d’adaptation automatique)
   </label>
+  <label class="check">
+    <input type="checkbox" name="micro" {% if state.micro %}checked{% endif %}>
+    Micro pour « Répète après moi »
+  </label>
+  <label>Sensibilité du micro
+    <select name="sensibilite" id="micro-sensibilite">
+      {% for niveau in sensibilites %}
+      <option value="{{ niveau }}" {% if state.sensibilite == niveau %}selected{% endif %}>{{ niveau }}</option>
+      {% endfor %}
+    </select>
+  </label>
   <button type="submit" class="btn primary">Enregistrer</button>
 </form>
 
+<h2>Micro</h2>
+<p>L'app vérifie seulement que Manon a parlé, pas ce qu'elle a dit. Le son reste dans le navigateur : rien n'est enregistré ni envoyé.
+  Sans micro autorisé, le jeu laisse un temps pour répéter et continue.</p>
+<p id="micro-etat" class="micro-etat">…</p>
+<button type="button" id="micro-tester" class="btn">Autoriser et tester le micro</button>
+<div class="micro-jauge" aria-hidden="true"><i id="micro-niveau"></i><b id="micro-seuil"></b></div>
+
 <h2>Essais récents</h2>
 <table class="admin-table">
-  <thead><tr><th>Nombre</th><th>Jeu</th><th>Étape</th><th>Réussi</th><th>Aide</th><th>Révision</th><th>Quand</th></tr></thead>
+  <thead><tr><th>Nombre</th><th>Jeu</th><th>Juste du premier coup</th><th>Aide</th><th>A répété</th><th>Quand</th></tr></thead>
   <tbody>
-    {% for item in state.recent %}
+    {% for item in state.recent if item.kind in genres and item.premier is defined %}
     <tr>
       <td>{{ item.n }}</td>
-      <td>{{ item.kind }}</td>
-      <td>{{ item.phase }}</td>
-      <td>{{ 'oui' if item.success else 'non' }}</td>
-      <td>{{ 'oui' if item.aide else 'non' }}</td>
-      <td>{{ 'oui' if item.review else 'non' }}</td>
-      <td>{{ item.ts }}</td>
+      <td>{{ genres[item.kind] }}</td>
+      <td>{% if item.kind in ('donne', 'montre') %}{{ 'oui' if item.premier else 'non' }}{% else %}—{% endif %}</td>
+      <td>{{ 'oui' if item.aide else '—' }}</td>
+      <td>{% if item.attendus %}{{ item.repetes }} / {{ item.attendus }}{% else %}—{% endif %}</td>
+      <td>{{ item.ts[:16]|replace('T', ' ') }}</td>
     </tr>
     {% else %}
-    <tr><td colspan="7">Aucun essai pour l’instant.</td></tr>
+    <tr><td colspan="6">Aucun essai pour l’instant.</td></tr>
     {% endfor %}
   </tbody>
 </table>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ecoute.js', v=(asset_v('js/ecoute.js') if asset_v is defined else 1)) }}"></script>
+<script>
+(function () {
+  var etat = document.getElementById('micro-etat');
+  var bouton = document.getElementById('micro-tester');
+  var niveau = document.getElementById('micro-niveau');
+  var seuil = document.getElementById('micro-seuil');
+  var choix = document.getElementById('micro-sensibilite');
+  var enTest = false;
+  function dire(texte) { etat.textContent = texte; }
+  ManonEcoute.autorise().then(function (oui) {
+    dire(oui ? '✅ Micro autorisé sur cet ordinateur.' : '⚠️ Micro pas encore autorisé sur cet ordinateur : clique sur le bouton, puis « Autoriser ».');
+  });
+  function jauge(valeur, limite) {
+    // Échelle racine : une voix douce reste visible.
+    niveau.style.width = Math.min(100, Math.sqrt(valeur) * 200) + '%';
+    seuil.style.left = Math.min(100, Math.sqrt(limite) * 200) + '%';
+  }
+  function boucle() {
+    if (!enTest) return;
+    ManonEcoute.attendreVoix(60000, { sensibilite: choix.value, niveau: jauge }).then(function (entendu) {
+      if (!enTest) return;
+      if (entendu) dire('🗣️ Voix entendue !');
+      setTimeout(function () { if (enTest) dire('Parle à voix basse, puis normalement. Le silence ne doit rien déclencher.'); boucle(); }, 1200);
+    });
+  }
+  bouton.addEventListener('click', function () {
+    if (enTest) {
+      enTest = false; ManonEcoute.fermer(); bouton.textContent = 'Tester le micro'; jauge(0, 0); dire('✅ Micro autorisé sur cet ordinateur.');
+      return;
+    }
+    ManonEcoute.ouvrir(true).then(function (ok) {
+      if (!ok) { dire('❌ Pas de micro, ou accès refusé. Vérifie le micro de Windows, puis l\'icône à gauche de l\'adresse dans Chrome.'); return; }
+      enTest = true; bouton.textContent = 'Arrêter le test';
+      dire('Parle à voix basse, puis normalement. Le silence ne doit rien déclencher.');
+      boucle();
+    });
+  });
+})();
+</script>
 {% endblock %}

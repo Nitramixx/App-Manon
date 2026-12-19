@@ -20,7 +20,7 @@
   {"id": "lieu_histoires", "text": "Les histoires !"},
   {"id": "lieu_calendrier", "text": "Le calendrier !"},
   {"id": "lieu_ecriture", "text": "On écrit !"},
-  {"id": "lieu_compter", "text": "Avec quoi veux-tu compter aujourd'hui ?"},
+  {"id": "lieu_compter_faim", "text": "Qui a faim ?"},
   {"id": "consigne_ballons", "text": "Attrape les ballons avant qu'ils touchent le plafond !"},
   {"id": "consigne_puzzle", "text": "Remets les morceaux à leur place !"},
   {"id": "consigne_memory", "text": "Trouve les deux images pareilles !"},

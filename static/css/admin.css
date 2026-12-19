@@ -362,3 +362,7 @@ a.btn.primary {
     gap: 12px;
     margin-top: 8px;
 }
+.micro-etat { font-weight: 700; }
+.micro-jauge { position: relative; height: 26px; max-width: 520px; margin: 14px 0 28px; border-radius: 13px; background: #e5e7eb; overflow: hidden; }
+.micro-jauge i { display: block; width: 0; height: 100%; background: #86efac; }
+.micro-jauge b { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: #b91c1c; }

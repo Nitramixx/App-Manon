@@ -1,0 +1,29 @@
+{# Personnages de Compter. Le visage change avec la classe du parent : .est-content (static/css/style.css) #}
+{% macro princesse() -%}
+<svg class="compter-perso" viewBox="0 0 300 250" aria-hidden="true">
+    <path d="M70 138C40 96 18 88 8 92c8 18 10 30 10 46s-4 32-12 50c16 2 42-10 64-50z" fill="#fb923c"/>
+    <path d="M128 78c10-26 44-40 74-26-6 10-10 20-10 32z" fill="#fb923c"/>
+    <ellipse cx="172" cy="140" rx="108" ry="74" fill="#fdba74"/>
+    <path d="M140 150c-22 4-34 18-34 34 20 2 40-8 46-26z" fill="#fb923c"/>
+    <path d="M190 62l-4-36 17 14 11-20 11 20 17-14-4 36z" fill="#fcd34d" stroke="#f59e0b" stroke-width="4" stroke-linejoin="round"/>
+    <g class="oeil-ouvert"><circle cx="222" cy="122" r="19" fill="#fff"/><circle cx="227" cy="123" r="10" fill="#3b2a20"/></g>
+    <path class="oeil-content" d="M204 126c5-14 31-14 36 0" fill="none" stroke="#3b2a20" stroke-width="7" stroke-linecap="round"/>
+    <ellipse class="bouche-faim" cx="262" cy="162" rx="11" ry="15" fill="#b4482e"/>
+    <path class="bouche-content" d="M232 160c8 16 26 16 34 2" fill="none" stroke="#b4482e" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="206" cy="160" r="12" fill="#f9a8b4" opacity=".8"/>
+</svg>
+{%- endmacro %}
+
+{% macro lapin() -%}
+<svg class="compter-perso" viewBox="0 0 300 250" aria-hidden="true">
+    <g stroke="#e8d3da" stroke-width="4"><ellipse cx="108" cy="62" rx="27" ry="60" transform="rotate(-10 108 62)" fill="#fff"/><ellipse cx="192" cy="62" rx="27" ry="60" transform="rotate(10 192 62)" fill="#fff"/></g>
+    <ellipse cx="108" cy="66" rx="13" ry="42" transform="rotate(-10 108 66)" fill="#fbc4cb"/><ellipse cx="192" cy="66" rx="13" ry="42" transform="rotate(10 192 66)" fill="#fbc4cb"/>
+    <ellipse cx="150" cy="165" rx="96" ry="78" fill="#fff" stroke="#e8d3da" stroke-width="4"/>
+    <circle cx="88" cy="186" r="15" fill="#fbc4cb"/><circle cx="212" cy="186" r="15" fill="#fbc4cb"/>
+    <g class="oeil-ouvert" fill="#3b2a20"><circle cx="112" cy="150" r="12"/><circle cx="188" cy="150" r="12"/></g>
+    <path class="oeil-content" d="M96 154c4-14 28-14 32 0M172 154c4-14 28-14 32 0" fill="none" stroke="#3b2a20" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="150" cy="174" rx="11" ry="8" fill="#f48fa0"/>
+    <ellipse class="bouche-faim" cx="150" cy="206" rx="15" ry="18" fill="#b4483e"/>
+    <path class="bouche-content" d="M124 194c6 20 46 20 52 0" fill="none" stroke="#b4483e" stroke-width="7" stroke-linecap="round"/>
+</svg>
+{%- endmacro %}

@@ -89,6 +89,7 @@ Trois portes et un bandeau (logique dans `services/parcours.py`) :
 | **Calendrier** | `/planning`, validation POST | EDT jour/semaine, validation de tâches, options illustrées |
 | **Histoires** | `/story_menu` → tag → `/story/<id>` | Thèmes, lecture par chapitres, mots remplacés par icônes |
 | **Écriture** | `/writing`, `/writing/game/<cat>` | Recopie de mots + image/musique de thème, feedback lettre à lettre |
+| **Compter** | `/compter` | « Qui a faim ? ». Séance de 5 essais : regarde, répète après moi, donne-moi (elle décide seule et touche le personnage pour finir), montre-moi, donne-moi. Nombre suivant : 3 « donne-moi » justes du premier coup sur 4, sur 2 jours (`services/compter.py`). Micro facultatif : `static/js/ecoute.js` détecte seulement qu'elle a parlé, rien n'est enregistré ; à autoriser une fois par PC dans `/admin/compter` |
 | **Memory** | `/memory`, `/memory/play/<tag>` | 1 ou 2 joueurs sur photos taguées |
 | **Puzzle** | `/puzzle`, `/puzzle/play/<id>` | Découpe d’images (Pillow), difficulté configurable |
 | **Musique** | `/music`, `/music/playlist/<tag>` | Radio aléatoire et playlists par thème |

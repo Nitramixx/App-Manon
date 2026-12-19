@@ -7,36 +7,40 @@
 
 {% block content %}
 {% import '_choix_fin.html' as fin with context %}
-<div id="compter-pick">
-    <div class="compter-pick">
+{% import '_compter_dessins.html' as dessins %}
+<div class="accueil" id="compter-pick">
+    <h1 class="page-title">QUI A FAIM ?</h1>
+    <div class="portes">
         {% for theme in themes %}
-        <button type="button" class="compter-theme" data-theme="{{ theme.id }}" data-log-id="compter-{{ theme.id }}" aria-label="{{ theme.label }}">
-            <span class="compter-theme-icon" aria-hidden="true">{{ theme.emoji }}</span>
+        <button type="button" class="card-link porte compter-qui" data-theme="{{ theme.id }}" data-log-id="compter-{{ theme.id }}" aria-label="{{ theme.label }}">
+            <div class="icon porte-image compter-portrait">{{ dessins.princesse() if theme.id == 'princesse' else dessins.lapin() }}</div>
+            <span>{{ theme.label }}</span>
         </button>
         {% endfor %}
-        {% if photo %}
-        <button type="button" class="compter-theme" data-theme="photos" data-log-id="compter-photos" aria-label="Photos">
-            <img src="{{ photo }}" alt="">
+        {% if proche %}
+        <button type="button" class="card-link porte compter-qui" data-theme="famille" data-photo="{{ proche.id }}" data-log-id="compter-famille" aria-label="{{ proche.prenom }}">
+            <div class="icon porte-image compter-portrait"><img class="compter-perso compter-photo" src="{{ proche.src }}" alt=""></div>
+            <span>{{ proche.prenom|upper }}</span>
         </button>
         {% endif %}
     </div>
 </div>
 
+{# Une seule scène : le personnage, son assiette, et en bas la nourriture à toucher. #}
 <div id="compter-play" hidden>
-    <div id="compter-cue" class="compter-cue is-listen" hidden>
-        <span id="compter-cue-icon" aria-hidden="true">👂</span>
+    <div class="compter-avance" aria-hidden="true"><i id="compter-avance"></i></div>
+    <div id="compter-scene" class="compter-scene" data-log-id="compter-scene">
+        <button type="button" id="compter-perso" class="compter-place" data-log-id="compter-cest-fini" aria-label="C'est fini"></button>
+        <div id="compter-bouche" class="compter-bouche" aria-hidden="true" hidden><span>👄</span></div>
+        <div id="compter-assiette" class="compter-assiette"></div>
     </div>
-    <div id="compter-pile" class="compter-row" hidden></div>
-    <div id="compter-basket" class="compter-basket" hidden>
-        <div id="compter-slots" class="compter-row"></div>
-    </div>
-    <button type="button" id="compter-done" class="compter-done" hidden data-log-id="compter-cest-bon" aria-label="C'est bon">👍</button>
+    <div id="compter-reserve" class="compter-reserve"></div>
+    <div id="compter-main" class="compter-main" aria-hidden="true" hidden>👆</div>
 </div>
 
 <div id="compter-party" class="writing-party" hidden>
     <div class="writing-party-card">
-        <div class="writing-party-emoji" aria-hidden="true">🎉</div>
-        <div id="compter-party-faces" class="compter-row"></div>
+        <div id="compter-party-perso" class="compter-place est-content"></div>
         <div class="choix-fin">
             {{ fin.bouton('compter-again', 'compter-encore', 'POMME.png', '🍎', 'ENCORE') }}
             {{ fin.lien(url_for('writing_menu'), 'compter-vers-ecriture', 'Ecriture.png', '✏️', 'ECRITURE') }}
@@ -44,5 +48,6 @@
     </div>
 </div>
 
+<script src="{{ url_for('static', filename='js/ecoute.js', v=asset_v('js/ecoute.js')) }}"></script>
 <script src="{{ url_for('static', filename='js/compter.js', v=asset_v('js/compter.js')) }}"></script>
 {% endblock %}

@@ -1,5 +1,7 @@
 """Activité Compter. La progression vit dans database.json, clé compter."""
 
+import random
+
 from flask import Blueprint, jsonify, render_template, request
 
 from services.audio_catalog import active_slug
@@ -7,9 +9,8 @@ from services.compter import (
     THEMES,
     apply_result,
     compter_state,
-    photo_choices,
     plan_session,
-    target_number,
+    proches,
 )
 from services.storage import load_db, update_db
 
@@ -18,26 +19,19 @@ compter_bp = Blueprint("compter", __name__)
 
 @compter_bp.route("/compter")
 def play():
-    db = load_db()
-    photos = photo_choices(db)
+    choix = proches(load_db())
     return render_template(
         "compter_play.html",
         themes=THEMES,
-        photo=photos[0] if photos else "",
+        proche=random.choice(choix) if choix else None,
     )
 
 
 @compter_bp.route("/compter/api/seance")
 def seance():
     db = load_db()
-    theme = request.args.get("theme") or "ballons"
-    session = plan_session(
-        compter_state(db),
-        theme,
-        photo_choices(db),
-        active_slug(db),
-    )
-    return jsonify(session)
+    theme = request.args.get("theme") or ""
+    return jsonify(plan_session(compter_state(db), theme, active_slug(db)))
 
 
 @compter_bp.route("/compter/api/resultat", methods=["POST"])
@@ -45,27 +39,18 @@ def resultat():
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         payload = {}
-    mastered = False
+    holder = {}
 
     def mutate(db):
-        nonlocal mastered
-        state, info = apply_result(
+        db["compter"], holder["info"] = apply_result(
             compter_state(db),
             payload.get("n"),
             payload.get("kind"),
-            payload.get("success"),
+            payload.get("premier"),
             payload.get("aide"),
-            payload.get("review"),
+            payload.get("repetes"),
+            payload.get("attendus"),
         )
-        mastered = info["mastered"]
-        db["compter"] = state
 
-    saved = update_db(mutate)
-    state = compter_state(saved)
-    return jsonify({
-        "ok": True,
-        "knower": state["knower"],
-        "phase": state["phase"],
-        "target": target_number(state["knower"]),
-        "mastered": mastered,
-    })
+    update_db(mutate)
+    return jsonify({"ok": True, **holder["info"]})

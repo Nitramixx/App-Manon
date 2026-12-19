@@ -26,7 +26,7 @@
     [/^\/story_menu\/?$/, "lieu_histoires"],
     [/^\/planning\/?$/, "lieu_calendrier"],
     [/^\/writing\/?$/, "lieu_ecriture"],
-    [/^\/compter\/?$/, "lieu_compter"],
+    [/^\/compter\/?$/, "lieu_compter_faim"],
     [/^\/puzzle\/play\//, "consigne_puzzle"],
     [/^\/memory\/play\//, "consigne_memory"],
     [/^\/games\/ballons\//, "consigne_ballons"],

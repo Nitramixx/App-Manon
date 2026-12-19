@@ -165,7 +165,7 @@ def test_record_page_lists_every_line_to_read(app, tmp_path, monkeypatch):
     assert response.status_code == 200
     page = response.data.decode("utf-8")
     assert "Enregistrer la voix" in page
-    assert "On compte !" in page
+    assert "Donne-moi deux !" in page
     assert "Donne-moi un !" in page
     assert "Comptage" in page
     assert "voice_takes.js" in page
