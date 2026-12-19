@@ -106,10 +106,6 @@
     }
     #bravo.show { display: flex; }
     #bravo .party { font-size: 7rem; }
-    #again {
-      width: 160px; height: 110px; border: none; border-radius: 28px;
-      background: #86efac; font-size: 3rem; box-shadow: 0 6px 0 #4ade80; cursor: pointer;
-    }
     @keyframes wiggle {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-8px); }
@@ -122,7 +118,8 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" class="maison-btn" href="/jeux" title="Jeux" data-log-id="jeu-cartes-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a id="home-btn" class="maison-btn" href="/" data-log-id="jeu-cartes-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a class="autre-jeu-btn" href="/jeux" data-log-id="jeu-cartes-autre" aria-label="Autre jeu">🎮</a>
   <div id="hud">
     <span>⭐ <span id="score">0</span></span>
     <span>🏆 <span id="best">0</span></span>
@@ -142,7 +139,10 @@
   </div>
   <div id="bravo" aria-hidden="true">
     <div class="party">🎉</div>
-    <button type="button" id="again" data-log-id="jeu-cartes-rejouer" aria-label="Rejouer">🔄</button>
+    <div class="choix-fin">
+      <button type="button" class="choix-fin-btn" id="again" data-log-id="jeu-cartes-rejouer"><i aria-hidden="true">🃏</i><span>ENCORE</span></button>
+      <a class="choix-fin-btn" href="/jeux" data-log-id="jeu-cartes-changer"><i aria-hidden="true">🎮</i><span>AUTRE JEU</span></a>
+    </div>
   </div>
 
   <script>
@@ -292,7 +292,7 @@
       state.won = true;
       document.getElementById("bravo").classList.add("show");
       beep(880);
-      if (window.ManonVoix) ManonVoix.say("bravo");
+      if (window.ManonVoix) ManonVoix.say("bravo").then(() => { if (state.won) ManonVoix.say("choix_jeu"); });
       if (window.ManonLog) ManonLog.event("partie", { jeu: "cartes", resultat: "fini" });
     }
   }

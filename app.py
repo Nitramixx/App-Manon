@@ -4,7 +4,7 @@ import json
 import os
 import re
 import media_manager
-from services import puzzle_niveau
+from services import parcours, puzzle_niveau
 from services.personnes import personnes_de
 from services.storage import update_db
 import unicodedata
@@ -85,16 +85,54 @@ def clean_filename(filename):
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    """Trois portes (Jeux, École, Regarder) et le bandeau du calendrier."""
+    data = load_data()
+    now = datetime.datetime.now()
+    try:
+        faites = {item.get('id') if isinstance(item, dict) else item
+                  for item in data.get('planning_log', {}).get(now.strftime('%Y-%m-%d'), [])}
+        maintenant, ensuite = parcours.maintenant_ensuite(_taches_du_jour(data, now), faites, now)
+    except (KeyError, TypeError, ValueError):
+        # Un calendrier mal rempli ne doit jamais empêcher l'accueil de s'ouvrir.
+        maintenant = ensuite = None
+    return render_template('index.html', jeu=parcours.dernier_jeu(data)[0], jour=now.weekday(),
+                           maintenant=maintenant, ensuite=ensuite)
+
+@app.route('/ecole')
+def ecole():
+    return render_template('ecole.html')
+
+@app.route('/regarder')
+def regarder():
+    return render_template('regarder.html')
 
 # --- JEUX ACCESSIBLES (dossier games/) ---
 
 @app.route('/jeux')
 def jeux_menu():
-    return render_template('games_menu.html')
+    return render_template('games_menu.html',
+                           jeux=[dict(jeu, url=_url_jeu(jeu['cle'])) for jeu in parcours.JEUX])
+
+def _url_jeu(cle, detail=None):
+    """Page d'un jeu. Puzzle et Memory sans `detail` : leur menu de choix."""
+    if cle == 'puzzle':
+        return url_for('puzzle_game', photo_id=detail) if detail is not None else url_for('puzzle_menu')
+    if cle == 'memory':
+        return url_for('memory_game', tag_name=detail) if detail else url_for('memory_menu')
+    if cle == 'bulles':
+        return url_for('jeux_bubble')
+    dossier = next(nom for nom, valeur in parcours.DOSSIERS.items() if valeur == cle)
+    return url_for('serve_game', filename=dossier + '/index.html')
+
+@app.route('/jeux/jouer')
+def jeux_jouer():
+    """Porte « Jeux » : relance directement le dernier jeu joué."""
+    jeu, detail = parcours.dernier_jeu(load_data())
+    return redirect(_url_jeu(jeu['cle'], detail))
 
 @app.route('/jeux/bulles')
 def jeux_bubble():
+    parcours.noter_jeu('bulles')
     data = load_data()
     cfg = data.get('games_config', {}).get('bubble', {'show_aim_hints': True})
     best = int(data.get('games_config', {}).get('bubble', {}).get('best_score', 0) or 0)
@@ -166,6 +204,7 @@ def save_games_config():
 
 @app.route('/games/<path:filename>')
 def serve_game(filename):
+    parcours.noter_fichier(filename)
     return send_from_directory(GAMES_DIR, filename)
 
 # --- SECTION MUSIQUE (NOUVEAU SYSTÈME) ---
@@ -490,6 +529,36 @@ def writing_menu():
 def writing_game(category):
     return render_template('writing_play.html', category=category)
 
+def _taches_du_jour(data, target_date):
+    """Routine, semaine et événements d'une date, triés par heure (calendrier et accueil)."""
+    t_str = target_date.strftime("%Y-%m-%d")
+    t_wd = target_date.weekday()
+    t_month_day = target_date.strftime("%m-%d")
+    
+    is_holiday = False
+    for h in data.get('planning_holidays', []):
+        if h['start_date'] <= t_str <= h['end_date']:
+            is_holiday = True
+            break
+    
+    tasks = []
+    for r in data.get('planning_routine', []):
+        tasks.append({**r, "type": "routine", "unique_id": f"rout_{r['id']}"})
+        
+    for w in data.get('planning_weekly', []):
+        if int(w['day']) == t_wd:
+            if w.get('ignore_holidays') and is_holiday:
+                continue
+            tasks.append({**w, "type": "weekly", "unique_id": f"week_{w['id']}"})
+            
+    for e in data.get('planning_events', []):
+        if e.get('is_annual') and e.get('date')[5:] == t_month_day:
+            tasks.append({**e, "type": "event", "unique_id": f"evt_{e['id']}"})
+        elif not e.get('is_annual') and e.get('date') == t_str:
+            tasks.append({**e, "type": "event", "unique_id": f"evt_{e['id']}"})
+                
+    return sorted(tasks, key=lambda x: x.get('time', '00:00'))
+
 # --- ROUTE UTILISATEUR : Le Planning du Jour ---
 @app.route('/planning')
 def planning():
@@ -497,35 +566,6 @@ def planning():
     now = datetime.datetime.now()
     today_str = now.strftime("%Y-%m-%d")
     current_weekday = now.weekday()
-
-    def get_tasks_for_date(target_date):
-        t_str = target_date.strftime("%Y-%m-%d")
-        t_wd = target_date.weekday()
-        t_month_day = target_date.strftime("%m-%d")
-        
-        is_holiday = False
-        for h in data.get('planning_holidays', []):
-            if h['start_date'] <= t_str <= h['end_date']:
-                is_holiday = True
-                break
-        
-        tasks = []
-        for r in data.get('planning_routine', []):
-            tasks.append({**r, "type": "routine", "unique_id": f"rout_{r['id']}"})
-            
-        for w in data.get('planning_weekly', []):
-            if int(w['day']) == t_wd:
-                if w.get('ignore_holidays') and is_holiday:
-                    continue
-                tasks.append({**w, "type": "weekly", "unique_id": f"week_{w['id']}"})
-                
-        for e in data.get('planning_events', []):
-            if e.get('is_annual') and e.get('date')[5:] == t_month_day:
-                tasks.append({**e, "type": "event", "unique_id": f"evt_{e['id']}"})
-            elif not e.get('is_annual') and e.get('date') == t_str:
-                tasks.append({**e, "type": "event", "unique_id": f"evt_{e['id']}"})
-                    
-        return sorted(tasks, key=lambda x: x.get('time', '00:00'))
 
     days_to_display = []
     if current_weekday < 5:
@@ -545,7 +585,7 @@ def planning():
             target_date = start_date_ref + datetime.timedelta(days=i)
             
         target_date_str = target_date.strftime("%Y-%m-%d")
-        day_tasks = get_tasks_for_date(target_date)
+        day_tasks = _taches_du_jour(data, target_date)
         day_history = data.get('planning_log', {}).get(target_date_str, [])
         
         # --- NOUVELLE LOGIQUE : LISTE D'OPTIONS ---
@@ -670,6 +710,7 @@ def memory_game(tag_name):
     
     if not available_photos:
         return "Pas de photos pour ce tag", 404
+    parcours.noter_jeu('memory', tag_name)
 
     # 2. Sélection des images (Option B: Boucle si pas assez)
     selected_images = []
@@ -1852,6 +1893,7 @@ def puzzle_game(photo_id):
     # 1. Récupérer la photo, puis le niveau adaptatif (3×3 → 6×6)
     target_photo = next((p for p in data['photo'] if p['id'] == photo_id), None)
     if not target_photo: return "Photo introuvable", 404
+    parcours.noter_jeu('puzzle', photo_id)
 
     started = {}
 
@@ -1950,7 +1992,8 @@ def puzzle_game(photo_id):
                            tile_h=tile_h,
                            orientation=orientation,
                            partie_id=started['partie'],
-                           photo_id=photo_id)
+                           photo_id=photo_id,
+                           photo_suivante=parcours.puzzle_suivant(data, photo_id))
 
 from blueprints.logger import logger_bp
 from blueprints.mots import mots_bp

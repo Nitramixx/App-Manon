@@ -5,37 +5,17 @@
 {% block nav %}Jeux{% endblock %}
 
 {% block content %}
-    <h1 class="page-title">JEUX</h1>
-    <p class="page-subtitle">CHOISIS UN JEU</p>
+<div class="accueil">
+    <h1 class="page-title">CHOISIS UN JEU</h1>
 
-    <div class="grid">
-        <a href="{{ url_for('puzzle_menu') }}" class="card-link" data-log-id="jeu-puzzle">
-            <span class="icon" style="font-size:4rem;">🧩</span>
-            <span>PUZZLE</span>
+    {# Ordre et places fixes : services/parcours.py (JEUX) #}
+    <div class="grid grid-jeux">
+        {% for jeu in jeux %}
+        <a href="{{ jeu.url }}" class="card-link" data-log-id="jeu-{{ jeu.cle }}">
+            <span class="icon">{% if jeu.icone %}<img src="{{ url_for('static', filename='uploads/icones/' + jeu.icone) }}" alt="" onerror="this.replaceWith('{{ jeu.emoji }}')">{% else %}{{ jeu.emoji }}{% endif %}</span>
+            <span>{{ jeu.nom|upper }}</span>
         </a>
-        <a href="/games/voiture/index.html" class="card-link" data-log-id="jeu-voiture">
-            <span class="icon" style="font-size:4rem;">🚗</span>
-            <span>VOITURE</span>
-        </a>
-        <a href="/games/chat/index.html" class="card-link" data-log-id="jeu-chat">
-            <span class="icon" style="font-size:4rem;">🐱</span>
-            <span>CHAT</span>
-        </a>
-        <a href="/games/ballons/index.html" class="card-link" data-log-id="jeu-ballons">
-            <span class="icon" style="font-size:4rem;">🎈</span>
-            <span>BALLONS</span>
-        </a>
-        <a href="{{ url_for('jeux_bubble') }}" class="card-link" data-log-id="jeu-bulles">
-            <span class="icon" style="font-size:4rem;">🫧</span>
-            <span>BULLES</span>
-        </a>
-        <a href="/games/solitaire/index.html" class="card-link" data-log-id="jeu-cartes">
-            <span class="icon" style="font-size:4rem;">🃏</span>
-            <span>CARTES</span>
-        </a>
-        <a href="/games/tri/index.html" class="card-link" data-log-id="jeu-tri">
-            <span class="icon" style="font-size:4rem;">♥️♠️</span>
-            <span>TRIER</span>
-        </a>
+        {% endfor %}
     </div>
+</div>
 {% endblock %}

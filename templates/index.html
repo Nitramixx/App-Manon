@@ -5,55 +5,53 @@
 {% block nav %}Accueil{% endblock %}
 
 {% block content %}
-    
+    <div class="accueil">
     <h1 class="page-title" onclick="secretAdminAccess(event)" style="cursor: default;">BONJOUR MANON !</h1>
 
-    <div class="grid">
-        <a href="{{ url_for('planning') }}#media-focus" class="card-link" data-log-id="menu-calendrier">
-            <span class="icon"><img src="static\uploads\icones\Calendrier.png" alt="Calendrier"></span>
-            <span>CALENDRIER</span>
-        </a>
-
-        <a href="{{ url_for('story_menu') }}" class="card-link" data-log-id="menu-histoire">
-            <span class="icon"><img src="static\uploads\icones\Histoires.png" alt="Histoires"></span>
-            <span>HISTOIRE</span>
-        </a>
-
-        <a href="{{ url_for('writing_menu') }}" class="card-link" data-log-id="menu-ecriture">
-            <span class="icon"><img src="static\uploads\icones\Ecriture.png" alt="Ecriture"></span>
-            <span>ECRITURE</span>
-        </a>
-
-        <a href="{{ url_for('compter.play') }}" class="card-link" data-log-id="menu-compter">
-            <span class="icon" style="font-size:4rem;">🔢</span>
-            <span>COMPTER</span>
-        </a>
-
-        <a href="{{ url_for('memory_menu') }}" class="card-link" data-log-id="menu-memory">
-            <span class="icon"><img src="static\uploads\icones\Memory.png" alt="Memory"></span>
-            <span>MEMORY</span>
-        </a>
-
-        <a href="{{ url_for('music_random') }}" class="card-link" data-log-id="menu-musique">
-            <span class="icon"><img src="static\uploads\icones\Musique.png" alt="Musique"></span>
-            <span>MUSIQUE</span>
-        </a>
-
-        <a href="{{ url_for('photos_menu') }}" class="card-link" data-log-id="menu-photo">
-            <span class="icon"><img src="static\uploads\icones\Photos.png" alt="Photos"></span>
-            <span>PHOTO</span>
-        </a>
-
-        <a href="{{ url_for('videos_menu') }}" class="card-link" data-log-id="menu-video">
-            <span class="icon"><img src="static\uploads\icones\Vidéos.png" alt="Videos"></span>
-            <span>VIDEO</span>
-        </a>
-
-        <a href="{{ url_for('jeux_menu') }}" class="card-link" data-log-id="menu-jeux">
-            <span class="icon" style="font-size:4rem;">🎮</span>
+    <div class="portes">
+        <a href="{{ url_for('jeux_jouer') }}" class="card-link porte" data-log-id="porte-jeux">
+            <div class="icon porte-image">{% if jeu.icone %}<img src="{{ url_for('static', filename='uploads/icones/' + jeu.icone) }}" alt="" onerror="this.replaceWith('{{ jeu.emoji }}')">{% else %}{{ jeu.emoji }}{% endif %}</div>
             <span>JEUX</span>
         </a>
 
+        <a href="{{ url_for('ecole') }}" class="card-link porte" data-log-id="porte-ecole">
+            <div class="icon porte-image porte-ecole">
+                <img src="{{ url_for('static', filename='uploads/icones/Ecriture.png') }}" alt="" onerror="this.replaceWith('✏️')">
+                <div>{% for _ in range(3) %}<img src="{{ url_for('static', filename='uploads/icones/POMME.png') }}" alt="" onerror="this.replaceWith('🍎')">{% endfor %}</div>
+            </div>
+            <span>ECOLE</span>
+        </a>
+
+        <a href="{{ url_for('regarder') }}" class="card-link porte" data-log-id="porte-regarder">
+            <div class="icon porte-image porte-regarder">
+                {% for icone, emoji in [('Musique.png', '🎵'), ('Photos.png', '📷'), ('Vidéos.png', '🎬'), ('Histoires.png', '📖')] %}<img src="{{ url_for('static', filename='uploads/icones/' + icone) }}" alt="" onerror="this.replaceWith('{{ emoji }}')">{% endfor %}
+            </div>
+            <span>REGARDER</span>
+        </a>
+    </div>
+
+    {# Bandeau du calendrier : d'après l'heure (services/parcours.py) #}
+    {% macro moment(quand, tache) %}
+    <div class="agenda-moment">
+        {% if tache.img %}<img class="agenda-vignette" src="{{ url_for('static', filename='uploads/edt/' + tache.img) }}" alt="" onerror="this.remove()">{% endif %}
+        <div><small>{{ quand }}</small>{{ tache.title }}</div>
+    </div>
+    {% endmacro %}
+    <a href="{{ url_for('planning') }}#media-focus" class="agenda-bandeau day-{{ jour }}" data-log-id="porte-calendrier"
+       data-dire="{% if maintenant %}Maintenant : {{ maintenant.title|lower }}. {% endif %}{% if ensuite %}Ensuite : {{ ensuite.title|lower }}.{% endif %}{% if not maintenant and not ensuite %}Le calendrier{% endif %}">
+        <div class="agenda-nom"><img src="{{ url_for('static', filename='uploads/icones/Calendrier.png') }}" alt="" onerror="this.replaceWith('📅')">CALENDRIER</div>
+        {% if maintenant %}{{ moment('MAINTENANT', maintenant) }}
+        {% elif ensuite %}
+        <div class="agenda-moment">
+            <img class="agenda-vignette" src="{{ url_for('static', filename='uploads/icones/SOLEIL.png') }}" alt="" onerror="this.remove()">
+            <div><small>MAINTENANT</small>TEMPS LIBRE</div>
+        </div>
+        {% endif %}
+        {% if ensuite %}
+        <svg aria-hidden="true" width="46" height="34" viewBox="0 0 46 34" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h37M28 4l13 13-13 13"/></svg>
+        {{ moment('ENSUITE', ensuite) }}
+        {% endif %}
+    </a>
     </div>
 
     <div id="admin-hotspot" title="" aria-hidden="true" style="position:fixed; top:0; right:0; width:72px; height:72px; z-index:50;"></div>

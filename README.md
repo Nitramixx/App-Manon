@@ -75,7 +75,12 @@ Pas de base relationnelle active côté app (un `instance/database.db` SQLite ex
 
 ### Accueil enfant (`/`)
 
-Huit tuiles : **Calendrier**, **Histoire**, **Écriture**, **Memory**, **Puzzle**, **Musique**, **Photo**, **Vidéo**.
+Trois portes et un bandeau (logique dans `services/parcours.py`) :
+
+- **Jeux** (`/jeux/jouer`) : relance directement le dernier jeu joué (`dernier_jeu` dans `database.json`, Ballons par défaut). Dans chaque jeu, la maison ramène à l'accueil et 🎮 ouvre le menu des jeux (`/jeux`, 8 places fixes). En fin de partie : « Encore » ou « Autre jeu ».
+- **École** (`/ecole`) : Écriture ou Compter. Après 5 mots ou une séance de Compter : « Encore » ou l'autre activité.
+- **Regarder** (`/regarder`) : Musique, Photo, Vidéo, Histoire.
+- **Bandeau calendrier** : « maintenant / ensuite » d'après l'heure. Une activité reste « maintenant » jusqu'à la suivante, sa validation, ou 3 h ; sinon « Temps libre ».
 
 ### Activités
 

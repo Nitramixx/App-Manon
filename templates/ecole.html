@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}École - Jeux Manon{% endblock %}
+
+{% block nav %}ECOLE{% endblock %}
+
+{% block content %}
+<div class="accueil">
+    <h1 class="page-title">ECOLE</h1>
+    <div class="portes">
+        <a href="{{ url_for('writing_menu') }}" class="card-link porte" data-log-id="ecole-ecriture">
+            <div class="icon porte-image"><img src="{{ url_for('static', filename='uploads/icones/Ecriture.png') }}" alt="" onerror="this.replaceWith('✏️')"></div>
+            <span>ECRITURE</span>
+        </a>
+        <a href="{{ url_for('compter.play') }}" class="card-link porte" data-log-id="ecole-compter">
+            <div class="icon porte-image porte-pommes">
+                {% for _ in range(3) %}<img src="{{ url_for('static', filename='uploads/icones/POMME.png') }}" alt="" onerror="this.replaceWith('🍎')">{% endfor %}
+            </div>
+            <span>COMPTER</span>
+        </a>
+    </div>
+</div>
+{% endblock %}

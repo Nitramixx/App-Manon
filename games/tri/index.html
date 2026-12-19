@@ -51,21 +51,21 @@
     }
     #bravo.show { display: flex; }
     #bravo .party { font-size: 8rem; }
-    #again {
-      width: 170px; height: 116px; border: none; border-radius: 28px; font-size: 3rem;
-      background: #86efac; box-shadow: 0 6px 0 #4ade80; cursor: pointer;
-    }
   </style>
 </head>
 <body>
-  <a id="home-btn" class="maison-btn" href="/jeux" title="Jeux" data-log-id="jeu-tri-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a id="home-btn" class="maison-btn" href="/" data-log-id="jeu-tri-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a class="autre-jeu-btn" href="/jeux" data-log-id="jeu-tri-autre" aria-label="Autre jeu">🎮</a>
   <div id="progress" aria-hidden="true"></div>
   <div class="pile" id="pile-rouge" data-log-id="jeu-tri-rouge"><span>♥ ♦</span><span class="count" id="count-rouge">0</span></div>
   <div class="pile" id="pile-noir" data-log-id="jeu-tri-noir"><span>♣ ♠</span><span class="count" id="count-noir">0</span></div>
   <div id="card" data-log-id="jeu-tri-carte"><span class="rank"></span><span class="suit"></span></div>
   <div id="bravo" aria-hidden="true">
     <div class="party">🎉</div>
-    <button type="button" id="again" data-log-id="jeu-tri-rejouer" aria-label="Rejouer">🔄</button>
+    <div class="choix-fin">
+      <button type="button" class="choix-fin-btn" id="again" data-log-id="jeu-tri-rejouer"><i aria-hidden="true">♥️♠️</i><span>ENCORE</span></button>
+      <a class="choix-fin-btn" href="/jeux" data-log-id="jeu-tri-changer"><i aria-hidden="true">🎮</i><span>AUTRE JEU</span></a>
+    </div>
   </div>
 
   <script>
@@ -186,7 +186,7 @@
       beep(880);
       if (window.ManonLog) ManonLog.event("partie", { jeu: "tri", resultat: "fini" });
       // « Rouge ! » / « Noir ! » d'abord, puis « Bravo Manon ! ».
-      setTimeout(() => { if (window.ManonVoix) ManonVoix.say("bravo"); }, 900);
+      setTimeout(() => { if (window.ManonVoix) ManonVoix.say("bravo").then(() => { if (finished) ManonVoix.say("choix_jeu"); }); }, 900);
     }
 
     function start() {

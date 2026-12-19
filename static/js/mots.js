@@ -10,6 +10,12 @@
   var busy = false;
   var audioCtx = null;
   var currentAudio = null;
+  // Une séance : 5 mots, puis « encore » ou « compter ».
+  var MOTS_PAR_SEANCE = 5;
+  var motsFaits = 0;
+  var fin = document.getElementById("ecriture-fin");
+  var encore = document.getElementById("ecriture-encore");
+  var tourSuivant = null;
 
   var picture = document.getElementById("picture");
   var model = document.getElementById("model");
@@ -307,6 +313,7 @@
         duree: duree
       });
     }
+    motsFaits += 1;
     partyWord.textContent = tour.mot;
     partyExtra.textContent = "";
     party.classList.remove("up");
@@ -332,14 +339,27 @@
         party.classList.add("up");
         partyExtra.textContent = "BRAVO";
       }
-      setTimeout(function () { startTour(body && body.tour); }, 2300);
+      setTimeout(function () { suite(body && body.tour); }, 2300);
     }).catch(function () {
       fetch("/writing/api/tour/" + encodeURIComponent(category)).then(function (res) { return res.json(); }).then(function (next) {
-        setTimeout(function () { startTour(next); }, 2300);
+        setTimeout(function () { suite(next); }, 2300);
       }).catch(function () {
         setTimeout(function () { busy = false; party.hidden = true; }, 2300);
       });
     });
+  }
+
+  function suite(next) {
+    if (!fin || !encore || !next || !next.letters || motsFaits < MOTS_PAR_SEANCE) {
+      startTour(next);
+      return;
+    }
+    // `busy` reste vrai : le clavier ne tape rien derrière les deux choix.
+    tourSuivant = next;
+    motsFaits = 0;
+    party.hidden = true;
+    fin.hidden = false;
+    playPhrase("choix_ecole");
   }
 
   function startTour(next) {
@@ -358,6 +378,16 @@
     party.hidden = true;
     render();
     greet();
+  }
+
+  if (encore) {
+    encore.addEventListener("click", function () {
+      if (!tourSuivant) return;
+      var next = tourSuivant;
+      tourSuivant = null;
+      fin.hidden = true;
+      startTour(next);
+    });
   }
 
   document.addEventListener("keydown", function (ev) {

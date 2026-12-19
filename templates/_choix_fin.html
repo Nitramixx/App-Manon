@@ -1,0 +1,16 @@
+{# Fin d'une partie ou d'une séance : deux choix, pas plus. Style : static/css/maison.css #}
+{% macro image(icone, emoji) -%}
+{% if icone %}<img src="{{ url_for('static', filename='uploads/icones/' + icone) }}" alt="" onerror="this.replaceWith('{{ emoji }}')">{% else %}{{ emoji }}{% endif %}
+{%- endmacro %}
+
+{% macro lien(href, log_id, icone, emoji, texte) -%}
+<a class="choix-fin-btn" href="{{ href }}" data-log-id="{{ log_id }}"><i aria-hidden="true">{{ image(icone, emoji) }}</i><span>{{ texte }}</span></a>
+{%- endmacro %}
+
+{% macro bouton(id, log_id, icone, emoji, texte) -%}
+<button type="button" class="choix-fin-btn" id="{{ id }}" data-log-id="{{ log_id }}"><i aria-hidden="true">{{ image(icone, emoji) }}</i><span>{{ texte }}</span></button>
+{%- endmacro %}
+
+{% macro autre_jeu(log_id) -%}
+<a class="autre-jeu-btn" href="{{ url_for('jeux_menu') }}" data-log-id="{{ log_id }}" aria-label="Autre jeu">🎮</a>
+{%- endmacro %}

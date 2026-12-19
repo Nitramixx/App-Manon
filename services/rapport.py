@@ -40,6 +40,8 @@ ACTIVITES = (
     ("/games/tri", "Trier les cartes"),
     ("/jeux/bulles", "Bulles"),
     ("/jeux", "Menu des jeux"),
+    ("/ecole", "Menu École"),
+    ("/regarder", "Menu Regarder"),
     ("/writing", "Écriture"),
     ("/compter", "Compter"),
     ("/photos", "Photos"),

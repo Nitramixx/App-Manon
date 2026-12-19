@@ -4,10 +4,11 @@
 
 {% block nav %}PUZZLE{% endblock %}
 
-{% block home_url %}{{ url_for('jeux_menu') }}{% endblock %}
-{% block home_label %}JEUX{% endblock %}
+{% block home_label %}&nbsp;{% endblock %}
 
 {% block content %}
+{% import '_choix_fin.html' as fin with context %}
+{{ fin.autre_jeu('jeu-puzzle-autre') }}
 <div class="container puzzle-page puzzle-mode-{{ mode }} puzzle-{{ orientation }}" id="media-focus"
      style="--board-w: {{ board_w }}; --board-h: {{ board_h }}; --board-ratio: {{ board_w }} / {{ board_h }};">
     {% if mode == 'tray' %}
@@ -73,6 +74,10 @@
 
     <div id="win-message" class="puzzle-win" style="display:none;">
         <span class="puzzle-win-icon">🎉</span>
+        <div class="choix-fin" id="puzzle-choix" hidden>
+            {{ fin.lien(url_for('puzzle_game', photo_id=photo_suivante), 'jeu-puzzle-rejouer', 'Puzzle.png', '🧩', 'ENCORE') }}
+            {{ fin.lien(url_for('jeux_menu'), 'jeu-puzzle-changer', None, '🎮', 'AUTRE JEU') }}
+        </div>
     </div>
 </div>
 
@@ -142,7 +147,13 @@
         envoyerResultat('fini');
         if (window.ManonLog) ManonLog.event('partie', { jeu: 'puzzle', resultat: 'fini', niveau: GRID });
         winEl.style.display = 'flex';
-        if (window.ManonVoix) ManonVoix.say('bravo');
+        // Elle regarde d'abord son image finie, puis les deux choix arrivent.
+        const bravo = window.ManonVoix ? ManonVoix.say('bravo') : Promise.resolve();
+        Promise.all([bravo, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () {
+            document.getElementById('puzzle-choix').hidden = false;
+            winEl.classList.add('puzzle-win-choix');
+            if (window.ManonVoix) ManonVoix.say('choix_jeu');
+        });
         board.style.borderColor = '#4CAF50';
         board.querySelectorAll('.puzzle-piece').forEach(p => { p.style.border = 'none'; });
     }

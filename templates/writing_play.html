@@ -24,5 +24,16 @@
     </div>
 </div>
 
+{% import '_choix_fin.html' as fin with context %}
+<div class="writing-party" id="ecriture-fin" hidden>
+    <div class="writing-party-card">
+        <div class="writing-party-emoji" aria-hidden="true">🎉 ⭐ 🎉</div>
+        <div class="choix-fin">
+            {{ fin.bouton('ecriture-encore', 'ecriture-encore', 'Ecriture.png', '✏️', 'ENCORE') }}
+            {{ fin.lien(url_for('compter.play'), 'ecriture-vers-compter', 'POMME.png', '🍎', 'COMPTER') }}
+        </div>
+    </div>
+</div>
+
 <script src="{{ url_for('static', filename='js/mots.js', v=asset_v('js/mots.js')) }}"></script>
 {% endblock %}

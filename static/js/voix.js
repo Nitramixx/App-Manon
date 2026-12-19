@@ -18,6 +18,8 @@
   var LIEUX = [
     [/^\/$/, "accueil"],
     [/^\/jeux\/?$/, "lieu_jeux"],
+    [/^\/ecole\/?$/, "lieu_ecole"],
+    [/^\/regarder\/?$/, "lieu_regarder"],
     [/^\/photos\/?$/, "lieu_photos"],
     [/^\/music\/?$/, "lieu_musique"],
     [/^\/videos\/?$/, "lieu_videos"],
@@ -226,6 +228,8 @@
   }
 
   function nomTuile(tile) {
+    var phrase = String(tile.getAttribute("data-dire") || "").trim();
+    if (phrase) return phrase;
     var label = tile.querySelector("span:not(.icon)");
     var name = label ? String(label.textContent || "").replace(/\s+/g, " ").trim() : "";
     if (!name) name = String(tile.getAttribute("aria-label") || "").trim();
@@ -234,7 +238,7 @@
   }
 
   function ecouterTuiles() {
-    var tiles = document.querySelectorAll("a.card-link");
+    var tiles = document.querySelectorAll("a.card-link, a.agenda-bandeau");
     for (var i = 0; i < tiles.length; i++) {
       (function (tile) {
         var spoken = nomTuile(tile);

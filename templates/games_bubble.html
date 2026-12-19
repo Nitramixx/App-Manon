@@ -5,10 +5,11 @@
 {% block nav %}Bulles{% endblock %}
 
 {% block game_name %}bulles{% endblock %}
-{% block home_url %}{{ url_for('jeux_menu') }}{% endblock %}
-{% block home_label %}JEUX{% endblock %}
+{% block home_label %}&nbsp;{% endblock %}
 
 {% block content %}
+{% import '_choix_fin.html' as fin with context %}
+{{ fin.autre_jeu('jeu-bulles-autre') }}
 <style>
   .bubble-wrap {
     display: flex;

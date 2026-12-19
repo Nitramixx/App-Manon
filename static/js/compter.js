@@ -436,6 +436,7 @@
     for (var i = 0; i < last.n; i++) {
       partyFaces.appendChild(makeObject(last.face, "span"));
     }
+    if (window.ManonVoix) window.ManonVoix.say("choix_ecole");
   }
 
   function begin() {

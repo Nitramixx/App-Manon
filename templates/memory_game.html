@@ -5,8 +5,11 @@
 {% block nav %}
     MEMORY
 {% endblock %}
+{% block home_label %}&nbsp;{% endblock %}
 
 {% block content %}
+{% import '_choix_fin.html' as fin with context %}
+{{ fin.autre_jeu('jeu-memory-autre') }}
 
 <div class="score-board" id="media-focus">
     <div id="p1-score" class="player-score p1 active">
@@ -43,9 +46,12 @@
     {% endfor %}
 </div>
 
-<div id="win-message" style="display: none; text-align: center; margin-top: 30px;">
-    <h2 style="color: #4CAF50; font-size: 3rem;">BRAVO ! C'EST GAGNÉ ! 🎉</h2>
-    <a href="{{ url_for('memory_menu') }}" class="btn-next">REJOUER</a>
+<div id="win-message" class="puzzle-win puzzle-win-choix" style="display: none;">
+    <span class="puzzle-win-icon">🎉</span>
+    <div class="choix-fin">
+        {{ fin.lien(url_for('memory_game', tag_name=tag_name), 'jeu-memory-rejouer', 'Memory.png', '🧠', 'ENCORE') }}
+        {{ fin.lien(url_for('jeux_menu'), 'jeu-memory-changer', None, '🎮', 'AUTRE JEU') }}
+    </div>
 </div>
 
 <script>
@@ -159,13 +165,11 @@
         // Si c'est gagné
         if (totalPairsFound === totalPairsToFind) {
             setTimeout(() => {
-                document.getElementById('win-message').style.display = 'block';
+                document.getElementById('win-message').style.display = 'flex';
                 gagne = true;
                 if (window.ManonLog) ManonLog.event('partie', { jeu: 'memory', resultat: 'fini', joueurs: numPlayers });
-                if (window.ManonVoix) ManonVoix.say('bravo');
-                // Petite animation de confettis ou scroll en bas
-                window.scrollTo(0, document.body.scrollHeight);
-            }, 500);
+                if (window.ManonVoix) ManonVoix.say('bravo').then(() => ManonVoix.say('choix_jeu'));
+            }, 1500); // le temps de voir la dernière paire
         }
         
         // Note: Si on trouve une paire, ON GARDE LA MAIN (règle classique du memory)

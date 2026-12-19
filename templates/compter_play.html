@@ -6,6 +6,7 @@
 {% block nav %}COMPTER{% endblock %}
 
 {% block content %}
+{% import '_choix_fin.html' as fin with context %}
 <div id="compter-pick">
     <div class="compter-pick">
         {% for theme in themes %}
@@ -36,7 +37,10 @@
     <div class="writing-party-card">
         <div class="writing-party-emoji" aria-hidden="true">🎉</div>
         <div id="compter-party-faces" class="compter-row"></div>
-        <button type="button" id="compter-again" class="compter-done" data-log-id="compter-encore" aria-label="Encore">🔁</button>
+        <div class="choix-fin">
+            {{ fin.bouton('compter-again', 'compter-encore', 'POMME.png', '🍎', 'ENCORE') }}
+            {{ fin.lien(url_for('writing_menu'), 'compter-vers-ecriture', 'Ecriture.png', '✏️', 'ECRITURE') }}
+        </div>
     </div>
 </div>
 

@@ -96,7 +96,8 @@
   </style>
 </head>
 <body>
-  <a id="home-btn" class="maison-btn" href="/jeux" data-log-id="jeu-chat-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a id="home-btn" class="maison-btn" href="/" data-log-id="jeu-chat-accueil"><img src="/static/uploads/icones/MAISON.png" alt="Accueil" onerror="this.replaceWith('🏠')"></a>
+  <a class="autre-jeu-btn" href="/jeux" data-log-id="jeu-chat-autre" aria-label="Autre jeu">🎮</a>
   <div id="gauges">
     <div class="gauge" title="faim"><div class="fill" id="g-hunger" style="height:80%"></div><span class="ico">🥣</span></div>
     <div class="gauge" title="jeu"><div class="fill" id="g-play" style="height:80%"></div><span class="ico">🎾</span></div>
@@ -161,7 +162,7 @@
 
       const hand = document.getElementById("hand");
       function overUi(target) {
-        return target && target.closest && target.closest("#care, #home-btn, #gauges");
+        return target && target.closest && target.closest("#care, #home-btn, .autre-jeu-btn, #gauges");
       }
       function setHand(x, y) {
         mousePosX = x;
