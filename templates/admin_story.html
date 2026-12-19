@@ -1,11 +1,8 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Gestion des Histoires</title>
+{% extends 'admin_base.html' %}
+{% block title %}Histoires{% endblock %}
+{% block heading %}<span id="pageTitle">Nouvelle Histoire</span>{% endblock %}
+{% block head %}
     <style>
-        body { font-family: sans-serif; padding: 2rem; max-width: 900px; margin: 0 auto; background: #f4f4f4; }
-        .back-link { text-decoration: none; color: #555; display: inline-block; margin-bottom: 20px;}
         
         form { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .global-info { border-bottom: 2px dashed #ccc; padding-bottom: 20px; margin-bottom: 20px; }
@@ -40,11 +37,8 @@
         
         .file-status { font-size: 0.8rem; color: #2e7d32; font-style: italic; margin-top: 5px; }
     </style>
-</head>
-<body>
-
-    <a href="/admin" class="back-link">← Retour Admin</a>
-    <h1 id="pageTitle">Nouvelle Histoire</h1>
+{% endblock %}
+{% block content %}
 
     <form id="storyForm">
         <input type="hidden" name="story_id" id="storyId">
@@ -469,5 +463,4 @@
         // Init
         addChapterUI(); 
     </script>
-</body>
-</html>
+{% endblock %}

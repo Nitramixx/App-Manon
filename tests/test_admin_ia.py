@@ -140,3 +140,68 @@ def test_old_admin_ia_urls_are_gone(app):
     client = app.test_client()
     assert client.get("/admin/ia/voix").status_code == 404
     assert client.get("/admin/ia/login").status_code == 404
+
+
+def _take_wav(seconds=0.4, rate=8000):
+    import io
+    import wave
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(b"\x00\x10" * int(rate * seconds))
+    buffer.seek(0)
+    return buffer
+
+
+def test_record_page_lists_every_line_to_read(app, tmp_path, monkeypatch):
+    from services import tts_mistral
+    monkeypatch.setenv("MANON_DATABASE", str(tmp_path / "database.json"))
+    (tmp_path / "database.json").write_text('{"writing_words": []}', encoding="utf-8")
+    monkeypatch.setattr(tts_mistral, "voices_audio_dir", lambda: str(tmp_path / "voices"))
+    client = app.test_client()
+    response = client.get("/admin/voix/enregistrer")
+    assert response.status_code == 200
+    page = response.data.decode("utf-8")
+    assert "Enregistrer la voix" in page
+    assert "On compte !" in page
+    assert "Donne-moi un !" in page
+    assert "Comptage" in page
+    assert "voice_takes.js" in page
+
+
+def test_manual_take_is_saved_and_not_regenerated(app, tmp_path, monkeypatch):
+    import json
+    from services import tts_mistral
+    monkeypatch.setenv("MANON_DATABASE", str(tmp_path / "database.json"))
+    (tmp_path / "database.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(tts_mistral, "voices_audio_dir", lambda: str(tmp_path / "voices"))
+    client = app.test_client()
+    response = client.post("/admin/voix/enregistrer", data={
+        "item_id": "compter/ya-1",
+        "audio": (_take_wav(), "prise.wav"),
+    })
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["ok"] is True
+    assert body["url"].startswith("/static/audio/voices/defaut/compter/ya-1.wav")
+    saved = tmp_path / "voices" / "defaut" / "compter" / "ya-1.wav"
+    assert saved.is_file()
+    manifest = json.loads((tmp_path / "voices" / "defaut" / "manifest.json").read_text(encoding="utf-8"))
+    item = manifest["items"]["compter/ya-1"]
+    assert item["source"] == "manuel"
+    assert item["status"] == "ok"
+    assert item["carrier_custom"] is True
+    catalog = {row["id"]: row for row in tts_mistral.list_generation_items({})}
+    assert tts_mistral.should_generate(catalog["compter/ya-1"], item, False, "voice_592") is False
+    missing = client.post("/admin/voix/enregistrer", data={
+        "item_id": "inconnu/phrase",
+        "audio": (_take_wav(), "prise.wav"),
+    })
+    assert missing.status_code == 400
+    short = client.post("/admin/voix/enregistrer", data={
+        "item_id": "compter/ya-1",
+        "audio": (_take_wav(0.05), "prise.wav"),
+    })
+    assert short.status_code == 400

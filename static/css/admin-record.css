@@ -1,0 +1,167 @@
+.take-studio {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 16px;
+    padding: 18px 20px 14px;
+    margin: 16px 0 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.take-prompt {
+    font-size: clamp(1.7rem, 4vw, 2.8rem);
+    line-height: 1.2;
+    font-weight: 700;
+    margin: 6px 0 12px;
+}
+
+.take-timer {
+    font-variant-numeric: tabular-nums;
+    margin: 0 0 10px;
+    color: #555;
+}
+
+.take-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.take-actions button {
+    font: inherit;
+    cursor: pointer;
+    padding: 12px 16px;
+    border: 1px solid #888;
+    border-radius: 10px;
+    background: #fff;
+}
+
+#take-start {
+    background: #c0392b;
+    color: #fff;
+    border-color: #a93226;
+    font-weight: 700;
+}
+
+#take-start.is-live {
+    background: #7b1e16;
+}
+
+#take-save:not(:disabled) {
+    background: #1e7a46;
+    color: #fff;
+    border-color: #1e7a46;
+}
+
+.take-actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+#take-preview {
+    display: block;
+    width: min(100%, 420px);
+    margin-top: 12px;
+}
+
+#take-preview[hidden] {
+    display: none;
+}
+
+.take-status {
+    min-height: 1.3em;
+    margin: 10px 0 0;
+}
+
+.take-status.is-error {
+    color: #8b0000;
+}
+
+.take-filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+}
+
+.take-filters button,
+.take-missing {
+    font: inherit;
+    cursor: pointer;
+    padding: 8px 12px;
+    border: 1px solid #888;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.take-filters button.is-on {
+    background: #333;
+    color: #fff;
+    border-color: #333;
+}
+
+.take-missing {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+#take-search {
+    font: inherit;
+    padding: 8px 12px;
+    border: 1px solid #888;
+    border-radius: 999px;
+    min-width: min(100%, 220px);
+}
+
+.take-group h2 {
+    margin: 22px 0 8px;
+}
+
+.take-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.take-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.take-line.is-current {
+    border-color: #333;
+    background: #fff8d6;
+}
+
+.take-line.is-done {
+    background: #eef8f0;
+}
+
+.take-mark {
+    flex: none;
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.take-group.is-hidden,
+.take-line.is-hidden,
+.only-missing .take-line.is-done {
+    display: none;
+}

@@ -1,0 +1,59 @@
+{% extends 'admin_base.html' %}
+{% block title %}Enregistrer la voix{% endblock %}
+{% block heading %}Enregistrer la voix{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin-record.css') }}?v=2">
+{% endblock %}
+{% block content %}
+<p>Voix active : <strong>{{ voice_name }}</strong>. Lis la phrase telle qu'elle est écrite, avec l'intonation que Manon doit entendre. Une prise gardée remplace la voix automatique et n'est pas écrasée quand tu régénères.</p>
+<p class="muted">Pour faire imiter une voix à partir d'un extrait, passe par <a href="{{ url_for('admin_extra.voice_new') }}">Ajouter une voix</a>. Ici, tu dis les phrases toi-même.</p>
+<p class="muted" id="take-progress">{{ done }} / {{ total }} enregistrées par toi</p>
+
+<div class="take-studio" id="take-studio">
+  <p class="muted" id="take-kind"></p>
+  <p class="take-prompt" id="take-prompt">Choisis une phrase dans la liste.</p>
+  <p class="take-timer" id="take-timer">0,0 s</p>
+  <p class="take-actions">
+    <button type="button" id="take-start">Enregistrer</button>
+    <button type="button" id="take-stop" disabled>Stop</button>
+    <button type="button" id="take-save" disabled>Garder</button>
+    <button type="button" id="take-next">Suivant manquant</button>
+  </p>
+  <p class="muted" id="take-caption" hidden></p>
+  <audio id="take-preview" controls hidden></audio>
+  <p id="take-status" class="take-status" role="status"></p>
+<div class="take-filters">
+  <button type="button" class="is-on" data-filter="all">Tout</button>
+  {% for section in sections %}
+  <button type="button" data-filter="{{ section.id }}">{{ section.label }}</button>
+  {% endfor %}
+  <label class="take-missing"><input type="checkbox" id="take-only-missing"> Manquants seulement</label>
+  <input type="search" id="take-search" placeholder="Chercher une phrase" autocomplete="off">
+</div>
+</div>
+
+{% for section in sections %}
+<section class="take-group" data-group="{{ section.id }}">
+  <h2>{{ section.label }} <span class="muted" data-count>{{ section.done }}/{{ section.total }}</span></h2>
+  <ul class="take-list">
+    {% for line in section.lines %}
+    <li>
+      <button type="button" class="take-line{% if line.done %} is-done{% endif %}"
+              data-id="{{ line.id }}"
+              data-prompt="{{ line.prompt }}"
+              data-group="{{ section.label }}"
+              data-url="{{ line.url }}"
+              data-manual="{{ '1' if line.manual else '0' }}"
+              data-done="{{ '1' if line.done else '0' }}">
+        <span>{{ line.prompt }}</span>
+        <span class="take-mark">{% if line.done %}enregistré{% elif line.url %}voix auto{% else %}à dire{% endif %}</span>
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/voice_takes.js') }}"></script>
+{% endblock %}

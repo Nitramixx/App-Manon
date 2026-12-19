@@ -217,6 +217,49 @@
     return null;
   }
 
+  function calendrierDejaDit() {
+    try {
+      if (sessionStorage.getItem("manon_calendrier") === "1") return true;
+      sessionStorage.setItem("manon_calendrier", "1");
+    } catch (e) {}
+    return false;
+  }
+
+  function nomTuile(tile) {
+    var label = tile.querySelector("span:not(.icon)");
+    var name = label ? String(label.textContent || "").replace(/\s+/g, " ").trim() : "";
+    if (!name) name = String(tile.getAttribute("aria-label") || "").trim();
+    if (!name) return "";
+    return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+  }
+
+  function ecouterTuiles() {
+    var tiles = document.querySelectorAll("a.card-link");
+    for (var i = 0; i < tiles.length; i++) {
+      (function (tile) {
+        var spoken = nomTuile(tile);
+        if (!spoken) return;
+        var hover = null;
+        tile.addEventListener("pointerenter", function (event) {
+          if (event.pointerType === "touch") return;
+          clearTimeout(hover);
+          hover = setTimeout(function () { sayText(spoken); }, 220);
+        });
+        tile.addEventListener("pointerleave", function () { clearTimeout(hover); });
+        tile.addEventListener("click", function (event) {
+          if (event.pointerType !== "touch") return;
+          if (tile.getAttribute("data-dit") === "1") {
+            tile.removeAttribute("data-dit");
+            return;
+          }
+          event.preventDefault();
+          tile.setAttribute("data-dit", "1");
+          sayText(spoken);
+        });
+      })(tiles[i]);
+    }
+  }
+
   function welcomeId() {
     try {
       if (sessionStorage.getItem("manon_bienvenue") === "1") return "accueil_retour";
@@ -227,6 +270,7 @@
 
   var entree = entryPhrase();
   var entreeFinie = Promise.resolve();
+  if (entree === "lieu_calendrier" && calendrierDejaDit()) entree = null;
   if (entree && document.documentElement.getAttribute("data-voix-entree") !== "non") {
     var id = entree === "accueil" ? welcomeId() : entree;
     entreeFinie = say(id);
@@ -242,4 +286,10 @@
     hasPrenom: hasPrenom,
     stop: stop
   };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ecouterTuiles);
+  } else {
+    ecouterTuiles();
+  }
 })();

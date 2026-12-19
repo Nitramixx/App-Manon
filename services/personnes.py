@@ -11,19 +11,42 @@ from services.catalog import word_slug
 
 
 def _clean(name):
-    name = " ".join(str(name or "").split())
-    if not name:
+    """« JEAN-PIERRE » → « Jean-Pierre ». Les espaces autour d'un tiret disparaissent."""
+    raw = " ".join(str(name or "").replace("–", "-").replace("—", "-").split())
+    if not raw:
         return ""
-    return name[:1].upper() + name[1:]
+    chunks = []
+    for chunk in raw.split("-"):
+        words = []
+        for word in chunk.split(" "):
+            word = word.strip()
+            if word:
+                words.append(word[:1].upper() + word[1:].lower())
+        if words:
+            chunks.append(" ".join(words))
+    return "-".join(chunks)[:40]
 
 
 def _key(name):
+    """Même clé pour les majuscules, les accents, les espaces et les tirets.
+
+    « Jean-Pierre », « jean pierre » et « JEANPIERRE » se rejoignent.
+    """
     decomposed = unicodedata.normalize("NFKD", name or "")
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    flat = "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    return "".join(c for c in flat if c.isalnum())
 
 
-def parse_prenoms(raw):
-    """« mamie, Papa ,  » → ["Mamie", "Papa"] (sans doublon, ordre gardé)."""
+def parse_prenoms(raw, connus=None):
+    """« mamie, Papa ,  » → ["Mamie", "Papa"] (sans doublon, ordre gardé).
+
+    Si `connus` contient déjà une graphie pour la même clé, c'est elle qu'on garde.
+    """
+    canon = {}
+    for known in connus or []:
+        key = _key(known)
+        if key and key not in canon:
+            canon[key] = known
     if isinstance(raw, list):
         parts = raw
     else:
@@ -31,10 +54,15 @@ def parse_prenoms(raw):
     seen = set()
     names = []
     for part in parts:
-        name = _clean(part)[:40]
-        if not name or _key(name) in seen:
+        name = _clean(part)
+        key = _key(name)
+        if not name or not key or key in seen:
             continue
-        seen.add(_key(name))
+        if key in canon:
+            name = canon[key]
+        else:
+            canon[key] = name
+        seen.add(key)
         names.append(name)
     return names[:12]
 

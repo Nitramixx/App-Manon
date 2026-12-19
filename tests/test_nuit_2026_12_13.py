@@ -49,6 +49,9 @@ def test_puzzle_partie_sans_fin_compte_comme_abandon_sauf_remelange():
 
 def test_prenoms_nettoyes_et_distincts():
     assert personnes.parse_prenoms(" mamie, Papa ,MAMIE,  ") == ["Mamie", "Papa"]
+    assert personnes.parse_prenoms("Jean-Pierre, jean pierre, JEANPIERRE") == ["Jean-Pierre"]
+    assert personnes.parse_prenoms("élodie", ["Elodie"]) == ["Elodie"]
+    assert personnes.parse_prenoms("anne marie", ["Anne-Marie"]) == ["Anne-Marie"]
     db = {"photo": [
         {"id": 1, "tags": ["Famille"], "personnes": ["Mamie"]},
         {"id": 2, "tags": ["Vacances"], "personnes": ["Papa", "Mamie"]},

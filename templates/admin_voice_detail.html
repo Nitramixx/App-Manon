@@ -23,6 +23,7 @@
     <input type="hidden" name="only_changed" value="1">
     <button type="submit" title="Lettres et mots courts passés en phrase porteuse, erreurs, textes modifiés">Régénérer seulement ce qui a changé</button>
   </form>
+  <a class="btn" href="{{ url_for('admin_extra.voice_record') }}">Enregistrer les phrases</a>
   <a href="{{ url_for('admin_extra.voices') }}">Retour liste</a>
 </p>
 

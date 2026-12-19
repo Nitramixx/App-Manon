@@ -4,3 +4,4 @@ Werkzeug
 python-dotenv
 mistralai
 pytest
+imageio-ffmpeg

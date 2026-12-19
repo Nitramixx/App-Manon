@@ -39,6 +39,12 @@
     .steer:active, .steer.pressed { transform: translateY(4px); box-shadow: 0 2px 0 #f9a8b4; background: #f9a8b4; }
     #pad.hint .steer { animation: pulse 0.8s infinite alternate; }
     #score-hud .cur { color: #ca8a04; }
+    #level-pips { display: flex; gap: 7px; align-items: center; }
+    #level-pips i {
+      width: 14px; height: 14px; border-radius: 50%; display: block;
+      background: #fbcfe8; box-shadow: inset 0 0 0 2px #fff;
+    }
+    #level-pips i.on { background: #f472b6; }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.04); } }
   </style>
 </head>
@@ -47,6 +53,7 @@
   <div id="score-hud">
     <span class="cur">🪙 <span id="score-value">0</span></span>
     <span class="best">🏆 <span id="best-value">0</span></span>
+    <span id="level-pips" data-level="0" aria-label="Difficulté 0 sur 4"><i></i><i></i><i></i><i></i></span>
   </div>
   <div id="racer">
     <canvas id="canvas" data-log-id="jeu-voiture-piste"></canvas>
@@ -65,7 +72,7 @@
     var step           = 1/fps;                   // how long is each frame (in seconds)
     var width          = 1024;                    // logical canvas width
     var height         = 768;                     // logical canvas height
-    var centrifugal    = 0;                       // la route ne déplace pas la voiture toute seule
+    var centrifugal    = 0;                       // la voiture ne se décale jamais toute seule
     var offRoadDecel   = 0.99;                    // speed multiplier when off road (e.g. you lose 2% speed each update frame)
     var skySpeed       = 0.001;                   // background sky layer scroll speed when going around curve (or up hill)
     var hillSpeed      = 0.002;                   // background hill layer scroll speed when going around curve (or up hill)
@@ -95,6 +102,7 @@
     var fogDensity     = 5;                       // exponential fog density
     var position       = 0;                       // current camera Z position (add playerZ to get player's absolute Z position)
     var speed          = 0;                       // current speed
+    var rockStop       = false;                   // un obstacle bloque l'avancée tant qu'elle ne l'a pas contourné
     var driveSeconds   = 0;                       // temps de route, pour accélérer tout doucement
     var maxSpeed       = segmentLength/step;      // top speed (ensure we can't move more than 1 segment in a single frame to make collision detection easier)
     var accel          =  maxSpeed/5;             // acceleration rate - tuned until it 'felt' right
@@ -102,7 +110,7 @@
     var decel          = -maxSpeed/5;             // 'natural' deceleration rate when neither accelerating, nor braking
     var offRoadDecel   = -maxSpeed/2;             // off road deceleration is somewhere in between
     var offRoadLimit   =  maxSpeed/4;             // limit when off road deceleration no longer applies (e.g. you can always go at least this speed even when off road)
-    var totalCars      = 0;                      // pas d'autres voitures : seulement les pièces
+    var totalCars      = 12;                     // quelques voitures lentes, à dépasser
     var currentLapTime = 0;                       // current lap time
     var lastLapTime    = null;                    // last lap time
 
@@ -110,18 +118,47 @@
     var keyRight       = false;
     var keyFaster      = false;
     var keySlower      = false;
+    var steerHintAt    = -20;
+    var stuckFor       = 0;
+    function maybeSteerHint(dt) {
+      if (rockStop) stuckFor += dt;
+      else stuckFor = 0;
+      if (driveSeconds < 6) return;
+      var stuck = stuckFor > 1.2;
+      if (!stuck && (driveSeconds - steerHintAt) < 28) return;
+      if ((driveSeconds - steerHintAt) < 10) return;
+      steerHintAt = driveSeconds;
+      if (window.ManonVoix) window.ManonVoix.say("fleches");
+    }
     var driveScore     = 0;
     var bestDriveScore = 0;
     try { bestDriveScore = parseInt(localStorage.getItem('manon_voiture_coins') || '0', 10) || 0; } catch (e) {}
     var scoreEl = document.getElementById('score-value');
     var bestEl  = document.getElementById('best-value');
     if (bestEl) bestEl.textContent = String(bestDriveScore);
+    var SECTION_LEN     = 360;                    // ~20 s une fois lancée ; plus long que la vue, pour pouvoir préparer le tronçon suivant
+    var SECTION_COUNT   = 4;
+    var WARMUP_SECONDS  = 15;
+    var OBSTACLE_SCALE  = 0.62;
+    var LEVEL_KEY       = 'manon_voiture_level';
+    var storedLevel     = 0;
+    try { storedLevel = parseInt(localStorage.getItem(LEVEL_KEY) || '0', 10) || 0; } catch (e) {}
+    if (storedLevel < 0 || storedLevel > 4) storedLevel = 0;
+    var difficulty      = storedLevel > 0 ? storedLevel - 1 : 0; // on reprend un cran sous le dernier niveau
+    var seenSection     = -1;
+    var sectionTime     = 0;
+    var sectionOff      = 0;
+    var sectionHits     = 0;
+    var cleanStreak     = 0;
+    var warmupDone      = false;
     var lastBestSaved = bestDriveScore;
     var bestSaveTimer = null;
     function bumpDriveScore(points) {
       if (points <= 0) return;
       driveScore += points;
       if (scoreEl) scoreEl.textContent = String(driveScore);
+      if (points > 0 && Math.floor(driveScore / 10) > Math.floor((driveScore - points) / 10) && window.ManonVoix)
+        window.ManonVoix.say("bravo_pieces", "Bravo Manon, continue à récupérer les pièces !");
       if (driveScore > bestDriveScore) {
         bestDriveScore = driveScore;
         if (bestEl) bestEl.textContent = String(bestDriveScore);
@@ -163,8 +200,11 @@
 
       updateCars(dt, playerSegment, playerW);
 
-      position = Util.increase(position, dt * speed, trackLength);
-      if (position < startPosition) restoreCoins();
+      if (!rockStop) {
+        position = Util.increase(position, dt * speed, trackLength);
+        if (position < startPosition) restoreCoins();
+      }
+      playerSegment = findSegment(position+playerZ);
 
       if (keyLeft)
         playerX = playerX - dx;
@@ -173,25 +213,46 @@
 
       driveSeconds += dt;
       var cruise = Math.min(maxSpeed * 0.28, maxSpeed * 0.13 + driveSeconds * maxSpeed * 0.008);
-      if (speed < cruise)
+      if (!rockStop && speed < cruise)
         speed = Math.min(cruise, speed + accel * 0.4 * dt);
 
 
       if ((playerX < -1) || (playerX > 1)) {
-
         if (speed > offRoadLimit)
           speed = Util.accelerate(speed, offRoadDecel, dt);
+      }
 
-        for(n = 0 ; n < playerSegment.sprites.length ; n++) {
-          sprite  = playerSegment.sprites[n];
+      var blocked = false;
+      var offRoad = (playerX < -1) || (playerX > 1);
+      for(n = 0 ; n < playerSegment.sprites.length ; n++) {
+        sprite = playerSegment.sprites[n];
+        if (sprite.blocking) {
+          spriteW = sprite.source.w * SPRITES.SCALE * OBSTACLE_SCALE;
+          if (!Util.overlap(playerX, playerW, sprite.offset, spriteW, 0.8)) continue;
+        } else if (offRoad) {
           spriteW = sprite.source.w * SPRITES.SCALE;
-          if (Util.overlap(playerX, playerW, sprite.offset + spriteW/2 * (sprite.offset > 0 ? 1 : -1), spriteW)) {
-            speed = Math.max(speed * 0.5, maxSpeed * 0.15);
-            if (typeof playBump === 'function') playBump();
-            playerX *= 0.85;
-            break;
-          }
+          if (!Util.overlap(playerX, playerW, sprite.offset + spriteW/2 * (sprite.offset > 0 ? 1 : -1), spriteW)) continue;
+        } else {
+          continue;
         }
+        blocked = true;
+        if (!sprite.bumped) {
+          sprite.bumped = true;
+          registerHit();
+          if (typeof playBump === 'function') playBump();
+        }
+        break;
+      }
+
+      if (blocked) {
+        rockStop = true;
+        speed = 0;
+        var rockZ = playerSegment.index * segmentLength;
+        var hold = rockZ - playerZ;
+        while (hold < 0) hold += trackLength;
+        position = hold;
+      } else {
+        rockStop = false;
       }
 
       for(n = 0 ; n < playerSegment.cars.length ; n++) {
@@ -207,10 +268,18 @@
         }
       }
 
-      playerX = Util.limit(playerX, -2.2, 2.2);
-      if (speed < cruise * 0.85) speed = cruise * 0.85;
+      var offRoadNow = (playerX < -1) || (playerX > 1);
+      playerX = Util.limit(playerX, -1.08, 1.08); // pas au-delà des colonnes
+      if (offRoadNow) {
+        var crawl = offRoadLimit * 0.35;
+        if (speed > crawl) speed = crawl;
+      } else if (!rockStop && speed < cruise * 0.85) {
+        speed = cruise * 0.85;
+      }
       speed   = Util.limit(speed, 0, maxSpeed * 0.30);
       collectCoins(playerSegment, playerW);
+      noteDrive(dt);
+      maybeSteerHint(dt);
 
       skyOffset  = Util.increase(skyOffset,  skySpeed  * playerSegment.curve * (position-startPosition)/segmentLength, 1);
       hillOffset = Util.increase(hillOffset, hillSpeed * playerSegment.curve * (position-startPosition)/segmentLength, 1);
@@ -401,7 +470,9 @@
           spriteScale = segment.p1.screen.scale;
           spriteX     = segment.p1.screen.x + (spriteScale * sprite.offset * roadWidth * width/2);
           spriteY     = segment.p1.screen.y;
-          Render.sprite(ctx, width, height, resolution, roadWidth, sprites, sprite.source, spriteScale, spriteX, spriteY, (sprite.offset < 0 ? -1 : 0), -1, segment.clip);
+          var drawScale = sprite.blocking ? spriteScale * OBSTACLE_SCALE : spriteScale;
+          var anchorX = sprite.blocking ? -0.5 : (sprite.offset < 0 ? -1 : 0);
+          Render.sprite(ctx, width, height, resolution, roadWidth, sprites, sprite.source, drawScale, spriteX, spriteY, anchorX, -1, segment.clip);
         }
 
         if (segment.coins) {
@@ -444,8 +515,9 @@
       });
     }
 
-    function addSprite(n, sprite, offset) {
-      segments[n].sprites.push({ source: sprite, offset: offset });
+    function addSprite(n, sprite, offset, blocking) {
+      if (n < 0 || n >= segments.length) return;
+      segments[n].sprites.push({ source: sprite, offset: offset, blocking: !!blocking, hit: false });
     }
 
     function addRoad(enter, hold, leave, curve, y) {
@@ -519,24 +591,187 @@
       addRoad(num, num, num, -ROAD.CURVE.EASY, -lastY()/segmentLength);
     }
 
-    function resetRoad() {
-      segments = [];
+    // Les virages sont sur la route. La voiture ne se décale pas toute seule :
+    // elle reste dans sa file, et Manon la déplace avec les flèches.
+    var LEVELS = [
+      { curves: [
+          { at: 160, enter: 24, hold: 50, leave: 24, curve: 2 }
+        ], obstacles: [] },
+      { curves: [
+          { at: 120, enter: 20, hold: 40, leave: 20, curve: 2 }
+        ], obstacles: [
+          { at: 50, offset: 0.78 }, { at: 280, offset: -0.78 }
+        ] },
+      { curves: [
+          { at: 40, enter: 22, hold: 70, leave: 22, curve: 2 },
+          { at: 200, enter: 22, hold: 70, leave: 22, curve: -2 }
+        ], obstacles: [
+          { at: 24, offset: 0.74 }, { at: 172, offset: -0.74 }, { at: 332, offset: 0.74 }
+        ] },
+      { curves: [
+          { at: 70, enter: 24, hold: 50, leave: 24, curve: 4 },
+          { at: 220, enter: 24, hold: 55, leave: 24, curve: -4 }
+        ], obstacles: [
+          { at: 36, offset: 0.26 }, { at: 190, offset: -0.26 }, { at: 340, offset: 0.28 }
+        ] },
+      { curves: [
+          { at: 120, enter: 28, hold: 90, leave: 28, curve: 4 }
+        ], obstacles: [
+          { at: 28, offset: 0.24 }, { at: 58, offset: -0.28 }, { at: 88, offset: 0.26 },
+          { at: 300, offset: -0.26 }, { at: 336, offset: 0.30 }
+        ] }
+    ];
+    paintPips();
 
-      addStraight(ROAD.LENGTH.LONG);
-      addStraight(ROAD.LENGTH.LONG);
-      addStraight(ROAD.LENGTH.LONG);
-      addStraight(ROAD.LENGTH.LONG);
-      addStraight(ROAD.LENGTH.LONG);
-      addStraight(ROAD.LENGTH.LONG);
+    function paintPips() {
+      var wrap = document.getElementById('level-pips');
+      if (!wrap) return;
+      var dots = wrap.getElementsByTagName('i');
+      var i;
+      for (i = 0; i < dots.length; i++)
+        dots[i].className = i < difficulty ? 'on' : '';
+      wrap.setAttribute('data-level', String(difficulty));
+      wrap.setAttribute('aria-label', 'Difficulté ' + difficulty + ' sur 4');
+    }
+
+    function setDifficulty(level) {
+      var next = Math.max(0, Math.min(LEVELS.length - 1, level));
+      if (next === difficulty) return;
+      difficulty = next;
+      try { localStorage.setItem(LEVEL_KEY, String(difficulty)); } catch (e) {}
+      paintPips();
+    }
+
+    function registerHit() {
+      if (driveSeconds < WARMUP_SECONDS) return;
+      sectionHits += 1;
+    }
+
+    function judgeSection() {
+      if (sectionTime < 8) return;
+      var ratio = sectionOff / sectionTime;
+      var bad = ratio > 0.25 || sectionHits >= 3;
+      var clean = ratio < 0.08 && sectionHits <= 1;
+      if (bad) {
+        cleanStreak = 0;
+        setDifficulty(difficulty - 1);
+      } else if (clean) {
+        cleanStreak += 1;
+        if (cleanStreak >= 2) {
+          cleanStreak = 0;
+          setDifficulty(difficulty + 1);
+        }
+      } else {
+        cleanStreak = 0;
+      }
+      sectionTime = 0;
+      sectionOff = 0;
+      sectionHits = 0;
+    }
+
+    function sectionHidden(sectionIndex) {
+      var cameraIndex = findSegment(position).index;
+      var start = sectionIndex * SECTION_LEN;
+      var dist = (start - cameraIndex + segments.length) % segments.length;
+      return dist >= drawDistance;
+    }
+
+    function noteDrive(dt) {
+      if (driveSeconds >= WARMUP_SECONDS) {
+        if (!warmupDone) {
+          warmupDone = true;
+          sectionTime = 0;
+          sectionOff = 0;
+          sectionHits = 0;
+          cleanStreak = 0;
+        }
+        sectionTime += dt;
+        if (playerX < -1 || playerX > 1) sectionOff += dt;
+      }
+
+      var section = Math.floor(findSegment(position + playerZ).index / SECTION_LEN) % SECTION_COUNT;
+      if (seenSection < 0) {
+        seenSection = section;
+        return;
+      }
+      if (section === seenSection) return;
+
+      if (warmupDone) judgeSection();
+      seenSection = section;
+      var upcoming = (section + 1) % SECTION_COUNT;
+      if (sectionHidden(upcoming)) paintSection(upcoming, difficulty);
+    }
+
+    function writeCurve(sectionStart, at, enter, hold, leave, curve) {
+      var base = sectionStart + at;
+      var end = sectionStart + SECTION_LEN;
+      function set(index, value) {
+        if (index >= sectionStart && index < end) segments[index].curve = value;
+      }
+      var n;
+      for (n = 0; n < enter; n++)
+        set(base + n, Util.easeIn(0, curve, n / enter));
+      for (n = 0; n < hold; n++)
+        set(base + enter + n, curve);
+      for (n = 0; n < leave; n++)
+        set(base + enter + hold + n, Util.easeInOut(curve, 0, n / leave));
+    }
+
+    function placeObstacle(sectionStart, at, offset) {
+      var tries = [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8];
+      var i, n, s, list;
+      for (i = 0; i < tries.length; i++) {
+        n = sectionStart + at + tries[i];
+        if (n < sectionStart + 6 || n >= sectionStart + SECTION_LEN - 4) continue;
+        if (Math.abs(segments[n].curve) > 0.45) continue;
+        if (segments[n].coins && segments[n].coins.length) continue;
+        list = segments[n].sprites;
+        for (s = 0; s < list.length; s++) {
+          if (list[s].blocking) break;
+        }
+        if (s < list.length) continue;
+        addSprite(n, SPRITES.BOULDER1, offset, true);
+        return;
+      }
+    }
+
+    function paintSection(sectionIndex, level) {
+      var spec = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, level))];
+      var start = sectionIndex * SECTION_LEN;
+      var end = start + SECTION_LEN;
+      var n, i, keep, list;
+      for (n = start; n < end; n++) {
+        segments[n].curve = 0;
+        list = segments[n].sprites;
+        keep = [];
+        for (i = 0; i < list.length; i++) {
+          if (list[i].blocking) continue;
+          list[i].hit = false;
+          list[i].bumped = false;
+          keep.push(list[i]);
+        }
+        segments[n].sprites = keep;
+      }
+      for (i = 0; i < spec.curves.length; i++)
+        writeCurve(start, spec.curves[i].at, spec.curves[i].enter, spec.curves[i].hold, spec.curves[i].leave, spec.curves[i].curve);
+      segments[start].curve = 0;
+      segments[end - 1].curve = 0;
+      for (i = 0; i < spec.obstacles.length; i++)
+        placeObstacle(start, spec.obstacles[i].at, spec.obstacles[i].offset);
+    }
+
+    function resetRoad() {
+      var i;
+      segments = [];
+      for (i = 0; i < SECTION_COUNT * SECTION_LEN; i++)
+        addSegment(0, 0);
 
       resetSprites();
       resetCars();
       resetCoins();
 
-      segments[findSegment(playerZ).index + 2].color = COLORS.START;
-      segments[findSegment(playerZ).index + 3].color = COLORS.START;
-      for(var n = 0 ; n < rumbleLength ; n++)
-        segments[segments.length-1-n].color = COLORS.FINISH;
+      for (i = 0; i < SECTION_COUNT; i++)
+        paintSection(i, difficulty);
 
       trackLength = segments.length * segmentLength;
     }
@@ -560,11 +795,11 @@
       addSprite(segments.length - 25, SPRITES.BILLBOARD06,  1.2);
 
       for(n = 10 ; n < 200 ; n += 4 + Math.floor(n/100)) {
-        addSprite(n, SPRITES.PALM_TREE, 0.5 + Math.random()*0.5);
-        addSprite(n, SPRITES.PALM_TREE,   1 + Math.random()*2);
+        addSprite(n, SPRITES.PALM_TREE, 1.45 + Math.random()*0.5);
+        addSprite(n, SPRITES.PALM_TREE, 2.3 + Math.random()*1.3);
       }
 
-      for(n = 250 ; n < 1000 ; n += 5) {
+      for(n = 250 ; n < segments.length - 6 ; n += 5) {
         addSprite(n,     SPRITES.COLUMN, 1.1);
         addSprite(n + Util.randomInt(0,5), SPRITES.TREE1, -1 - (Math.random() * 2));
         addSprite(n + Util.randomInt(0,5), SPRITES.TREE2, -1 - (Math.random() * 2));
@@ -591,7 +826,7 @@
     function resetCoins() {
       var pattern = [-0.58, 0.58, -0.22, 0.64, -0.64, 0.18, 0, -0.48, 0.5];
       var k = 0;
-      for (var n = 16; n < segments.length - 6; n += 12) {
+      for (var n = 40; n < segments.length - 6; n += 48) {
         segments[n].coins.push({ offset: pattern[k % pattern.length], taken: false });
         k++;
       }
@@ -655,7 +890,7 @@
         offset = Math.random() * Util.randomChoice([-0.8, 0.8]);
         z      = Math.floor(Math.random() * segments.length) * segmentLength;
         sprite = Util.randomChoice(SPRITES.CARS);
-        speed  = maxSpeed/4 + Math.random() * maxSpeed/(sprite == SPRITES.SEMI ? 4 : 2);
+        speed  = maxSpeed * (0.08 + Math.random() * 0.06);
         car = { offset: offset, z: z, sprite: sprite, speed: speed };
         segment = findSegment(car.z);
         segment.cars.push(car);

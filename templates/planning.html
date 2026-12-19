@@ -140,6 +140,13 @@
 </div>
 
 <script>
+    var activiteDite = {{ (current_task.title if current_task else '')|tojson }};
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!activiteDite || !window.ManonVoix) return;
+        var attendre = window.ManonVoix.entree || Promise.resolve();
+        attendre.then(function () { window.ManonVoix.sayText(activiteDite); });
+    });
+
     function submitTask(taskId) {
         // On récupère toutes les cartes qui ont la classe 'selected'
         let selectedOptions = [];

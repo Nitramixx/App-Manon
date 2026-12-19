@@ -21,10 +21,113 @@
     text-decoration: none;
 }
 
+.admin-site { margin-left: auto; }
+
 .admin-main {
-    max-width: 1100px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 24px 20px 48px;
+}
+
+.hub-section {
+    margin-top: 28px;
+}
+
+.hub-section h2 {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #666;
+}
+
+.hub-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.hub-card {
+    display: block;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-decoration: none;
+    color: #222;
+}
+
+.hub-card:hover {
+    border-color: #888;
+}
+
+.hub-card strong {
+    display: block;
+    font-size: 1.05rem;
+    margin-bottom: 4px;
+}
+
+.hub-card span {
+    display: block;
+    color: #555;
+    font-size: 0.92rem;
+    line-height: 1.35;
+}
+
+.person-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.person-card h2 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+}
+
+.person-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.person-photos img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #eee;
+}
+
+.voix-lignes {
+    margin: 0 0 16px;
+    padding-left: 1.4rem;
+    max-width: 42rem;
+}
+
+.voix-lignes li { margin: 2px 0; }
+
+.voix-import { margin-bottom: 20px; }
+.voix-import input { padding: 8px; font: inherit; }
+
+.person-vocaux {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 12px;
+}
+
+.person-vocaux li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 6px 0;
+}
+
+.person-vocaux audio { height: 32px; }
+
+@media (max-width: 700px) {
+    .hub-grid { grid-template-columns: 1fr; }
 }
 
 .admin-hub {
@@ -132,6 +235,16 @@
     border-color: #333;
 }
 
+a.btn {
+    display: inline-block;
+    text-decoration: none;
+    color: #222;
+}
+
+a.btn.primary {
+    color: #fff;
+}
+
 .danger {
     color: #8b0000;
 }
@@ -154,10 +267,98 @@
 .inline, .inline-form { display: inline-block; margin-right: 8px; }
 .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
+.admin-form fieldset {
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 14px;
+    margin: 0 0 16px;
+}
+
+.level-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.level-choices label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
 .admin-card-box {
     border: 1px solid #ddd;
     padding: 24px;
     border-radius: 8px;
     margin-bottom: 20px;
     background: #fff;
+}
+
+.classer-stage {
+    display: grid;
+    grid-template-columns: 72px 1fr 72px;
+    gap: 12px;
+    align-items: center;
+}
+
+.classer-photo {
+    background: #111;
+    border-radius: 16px;
+    min-height: 360px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+}
+
+.classer-photo img {
+    max-width: 100%;
+    max-height: 68vh;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.classer-arrow {
+    height: 72px;
+    border-radius: 12px;
+    border: 1px solid #ccc;
+    background: #fff;
+    font-size: 1.6rem;
+    cursor: pointer;
+}
+
+.classer-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.classer-names button,
+.classer-known button {
+    font: inherit;
+    border-radius: 999px;
+    border: 1px solid #ccc;
+    background: #fff;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+
+.classer-names button { background: #dbeafe; border-color: #93c5fd; }
+.classer-known button.is-on { background: #d1fae5; border-color: #6ee7b7; }
+.classer-add { display: flex; gap: 8px; }
+.classer-add input { flex: 1; padding: 8px; font: inherit; }
+.classer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
 }

@@ -22,6 +22,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from config_ia import (
+    COMPTER_MAX,
     DEFAULT_VOICE_SLUG,
     PALIER_ORDER,
     PALIERS,
@@ -29,7 +30,9 @@ from config_ia import (
     logs_clicks_dir,
 )
 from services import tts_mistral
+from services.audio_catalog import active_slug
 from services.catalog import words_for
+from services.compter import PHASES, compter_state
 from services.mots_flow import mots_state
 from services.storage import load_db, update_db
 
@@ -137,6 +140,58 @@ def voice_new():
     except Exception as exc:  # noqa: BLE001
         flash("Erreur Mistral : {}".format(exc), "error")
         return redirect(url_for("admin_extra.voice_new"))
+
+
+def _record_slug(db):
+    slug = active_slug(db) or DEFAULT_VOICE_SLUG
+    known = {item.get("slug") for item in db.get("voices") or []}
+    known.add(DEFAULT_VOICE_SLUG)
+    if slug not in known:
+        return DEFAULT_VOICE_SLUG
+    return slug
+
+
+def _record_voice_name(db, slug):
+    if slug == DEFAULT_VOICE_SLUG:
+        return "Défaut (Marie)"
+    for item in db.get("voices") or []:
+        if item.get("slug") == slug:
+            return item.get("name") or slug
+    return slug
+
+
+@admin_bp.route("/admin/voix/enregistrer", methods=["GET", "POST"])
+def voice_record():
+    db = load_db()
+    slug = _record_slug(db)
+    if request.method == "POST":
+        item_id = (request.form.get("item_id") or "").strip()
+        upload = request.files.get("audio")
+        audio = upload.read() if upload else b""
+        try:
+            meta = tts_mistral.save_manual_take(slug, item_id, audio, db=db)
+        except KeyError:
+            return jsonify({"ok": False, "error": "Phrase inconnue."}), 400
+        except ValueError as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        return jsonify({
+            "ok": True,
+            "id": item_id,
+            "url": "/static/audio/voices/{}/{}?v={}".format(slug, meta["file"], stamp),
+            "duration": meta["duration"],
+        })
+    sections = tts_mistral.recording_lines(slug, db)
+    done = sum(section["done"] for section in sections)
+    total = sum(section["total"] for section in sections)
+    return render_template(
+        "admin_voice_record.html",
+        voice_name=_record_voice_name(db, slug),
+        slug=slug,
+        sections=sections,
+        done=done,
+        total=total,
+    )
 
 
 @admin_bp.route("/admin/voix/<slug>")
@@ -276,6 +331,51 @@ def paliers_lock():
     update_db(mutate)
     flash("Progression mise à jour.", "ok")
     return redirect(url_for("admin_extra.paliers"))
+
+
+_COMPTER_PHASE_LABELS = {
+    "voir": "voir — elle regarde la quantité",
+    "compter": "compter — elle met dans le panier",
+    "donne": "donne-moi — avec les emplacements",
+    "sonde": "donne-moi — sans aide",
+}
+
+
+@admin_bp.route("/admin/compter")
+def compter_admin():
+    state = compter_state(load_db())
+    return render_template(
+        "admin_compter.html",
+        state=state,
+        phases=PHASES,
+        phase_labels=_COMPTER_PHASE_LABELS,
+        knower_max=COMPTER_MAX,
+    )
+
+
+@admin_bp.route("/admin/compter/lock", methods=["POST"])
+def compter_lock():
+    locked = request.form.get("locked") == "on"
+    phase = request.form.get("phase") or "voir"
+    if phase not in PHASES:
+        phase = "voir"
+    try:
+        knower = int(request.form.get("knower") or 0)
+    except (TypeError, ValueError):
+        knower = 0
+    knower = max(0, min(COMPTER_MAX, knower))
+
+    def mutate(db):
+        state = compter_state(db)
+        state["locked"] = locked
+        state["knower"] = knower
+        state["phase"] = "voir" if knower >= COMPTER_MAX else phase
+        state["window"] = []
+        db["compter"] = state
+
+    update_db(mutate)
+    flash("Progression du comptage mise à jour.", "ok")
+    return redirect(url_for("admin_extra.compter_admin"))
 
 
 @admin_bp.route("/admin/journal")

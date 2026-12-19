@@ -1,57 +1,91 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administration — Manon</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
-</head>
-<body>
-    <div class="admin-hub">
-        <a href="/" class="back-link">← Retour au site</a>
-        <h1>Panneau d'Administration</h1>
+{% extends 'admin_base.html' %}
+{% block title %}Administration{% endblock %}
+{% block top %}{% endblock %}
+{% block heading %}Administration{% endblock %}
+{% block content %}
+<p class="muted">Tout se règle ici. La voix que Manon entend se choisit dans Voix. Les prénoms sur les photos se retrouvent dans Personnes.</p>
 
-        <div class="grid">
-            <div class="card">
-                <a href="/admin/process/music">🎵 Gérer les Musiques</a>
-            </div>
-            <div class="card">
-                <a href="/admin/process/video">🎬 Gérer les Vidéos</a>
-            </div>
-            <div class="card">
-                <a href="/admin/process/photo">📷 Gérer les Photos</a>
-            </div>
-            <div class="card">
-                <a href="/admin/process/story">✍️ Écrire une Histoire</a>
-            </div>
-            <div class="card">
-                <a href="/admin/process/writing">📝 Ajouter des mots</a>
-            </div>
-            <div class="card">
-                <a href="/admin/paliers">🔤 Paliers Écriture</a>
-            </div>
-            <div class="card">
-                <a href="/admin/voix">🎙️ Voix</a>
-            </div>
-            <div class="card">
-                <a href="/admin/journal">📊 Journal</a>
-            </div>
-            <div class="card">
-                <a href="/admin/rapport">📧 Rapport hebdomadaire</a>
-            </div>
-            <div class="card">
-                <a href="/admin/planning">📅 Planning</a>
-            </div>
-            <div class="card">
-                <a href="/admin/memory">🧠 Configurer le Memory</a>
-            </div>
-            <div class="card">
-                <a href="/admin/puzzle">🧩 Configurer le Puzzle</a>
-            </div>
-            <div class="card">
-                <a href="/admin/games">🎮 Configurer les Jeux</a>
-            </div>
-        </div>
+<section class="hub-section">
+    <h2>Contenus</h2>
+    <div class="hub-grid">
+        <a class="hub-card" href="{{ url_for('admin_process', category='music') }}">
+            <strong>Musiques</strong>
+            <span>Fichiers et thèmes.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_process', category='video') }}">
+            <strong>Vidéos</strong>
+            <span>Fichiers et thèmes.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_process', category='photo') }}">
+            <strong>Photos</strong>
+            <span>Fichiers, thèmes, et les prénoms écrits sur chaque photo.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('personnes.admin_personnes') }}">
+            <strong>Personnes</strong>
+            <span>Les prénoms déjà posés sur les photos. On peut les classer une photo à la fois.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_process', category='story') }}">
+            <strong>Histoires</strong>
+            <span>Écrire et modifier une histoire.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_planning') }}">
+            <strong>Planning</strong>
+            <span>Journée, semaine, événements, vacances.</span>
+        </a>
     </div>
-</body>
-</html>
+</section>
+
+<section class="hub-section">
+    <h2>Apprentissage</h2>
+    <div class="hub-grid">
+        <a class="hub-card" href="{{ url_for('admin_process', category='writing') }}">
+            <strong>Mots</strong>
+            <span>Les mots de l'écriture, et leurs thèmes.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_extra.paliers') }}">
+            <strong>Paliers écriture</strong>
+            <span>Le niveau en cours, et le verrou.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_extra.compter_admin') }}">
+            <strong>Comptage</strong>
+            <span>Jusqu'où elle compte, et l'étape en cours.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_memory') }}">
+            <strong>Memory</strong>
+            <span>Nombre de paires.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_puzzle') }}">
+            <strong>Puzzle</strong>
+            <span>Taille de la grille et façon de déplacer les pièces.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('admin_games') }}">
+            <strong>Bulles</strong>
+            <span>Afficher ou non l'indice de visée.</span>
+        </a>
+    </div>
+</section>
+
+<section class="hub-section">
+    <h2>Voix</h2>
+    <div class="hub-grid">
+        <a class="hub-card" href="{{ url_for('admin_extra.voices') }}">
+            <strong>Voix</strong>
+            <span>Choisir la voix active. Deux outils dedans : lire chaque phrase au micro, ou faire imiter une voix à partir d'un extrait.</span>
+        </a>
+    </div>
+</section>
+
+<section class="hub-section">
+    <h2>Suivi</h2>
+    <div class="hub-grid">
+        <a class="hub-card" href="{{ url_for('admin_extra.journal') }}">
+            <strong>Journal</strong>
+            <span>Ce qu'elle a ouvert, jour par jour.</span>
+        </a>
+        <a class="hub-card" href="{{ url_for('rapport.apercu') }}">
+            <strong>Rapport hebdomadaire</strong>
+            <span>Aperçu et envoi du mail.</span>
+        </a>
+    </div>
+</section>
+{% endblock %}

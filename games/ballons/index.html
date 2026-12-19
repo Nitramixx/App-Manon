@@ -148,6 +148,8 @@
     }
     if (window.ManonVoix) ManonVoix.say("on_recommence");
     if (window.ManonLog) ManonLog.event("partie", { jeu: "ballons", resultat: "recommence", score: score });
+    score = 0;
+    document.getElementById("score").textContent = "0";
     calme = Math.max(0.4, calme * 0.8);
     popped = 0;
     balloons.forEach((el) => {
@@ -256,6 +258,7 @@
       score += 1;
       popped += 1;
       document.getElementById("score").textContent = String(score);
+      if (score % 10 === 0 && window.ManonVoix) ManonVoix.say("bravo_continue");
       if (score > best) {
         best = score;
         document.getElementById("best").textContent = String(best);

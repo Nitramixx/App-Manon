@@ -1,6 +1,6 @@
 {% extends 'admin_base.html' %}
-{% block title %}Config Jeux{% endblock %}
-{% block heading %}Configurer les Jeux{% endblock %}
+{% block title %}Bulles{% endblock %}
+{% block heading %}Bulles{% endblock %}
 {% block content %}
 <div class="admin-card-box">
     <h2>🫧 Bulles</h2>
@@ -13,5 +13,5 @@
         <button type="submit" class="btn primary">Enregistrer</button>
     </form>
 </div>
-<p class="muted">Le Puzzle se configure via <a href="{{ url_for('admin_puzzle') }}">Configurer le Puzzle</a>.</p>
+<p class="muted">Le memory et le puzzle ont leur propre page : <a href="{{ url_for('admin_memory') }}">Memory</a>, <a href="{{ url_for('admin_puzzle') }}">Puzzle</a>.</p>
 {% endblock %}

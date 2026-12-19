@@ -2,6 +2,8 @@
 
 Application web **locale** (mode kiosk) pour accompagner le quotidien et les jeux d’une enfant : calendrier illustré, histoires, écriture, memory, puzzle, musique, photos et vidéos. Le contenu familial est géré par les parents via un panneau d’administration discret.
 
+L’audit éducatif (plaisir, formation, ordre de construction) est dans [docs/audit-educatif.md](docs/audit-educatif.md).
+
 ---
 
 ## Ambition
@@ -142,6 +144,8 @@ App-Manon/
 ├── Instruction Gemini.txt  # Brief produit / backlog
 ├── python_installer.exe    # Installateur Python embarqué
 ├── database.json           # (local, non versionné)
+├── docs/
+│   └── audit-educatif.md   # Audit pédagogique (déc. 2026)
 ├── instance/               # SQLite vestigial
 ├── static/
 │   ├── css/style.css

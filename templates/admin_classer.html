@@ -1,0 +1,209 @@
+{% extends 'admin_base.html' %}
+{% block title %}Classer les personnes{% endblock %}
+{% block heading %}Classer les personnes{% endblock %}
+{% block content %}
+<p class="muted">Écris les prénoms et appuie sur Entrée : ils sont enregistrés et la photo suivante s'affiche. Glisse la photo vers la gauche, ou utilise la flèche droite, pour passer sans écrire. Un prénom déjà connu est reconnu même avec une autre majuscule, un accent, un espace ou un tiret.</p>
+
+{% if photos %}
+<p class="classer-bar">
+    <label class="check"><input type="checkbox" id="classer-vides"> Seulement les photos sans prénom</label>
+    <span id="classer-count" class="muted"></span>
+    <span id="classer-status" class="muted"></span>
+</p>
+
+<div class="classer-stage">
+    <button type="button" class="classer-arrow" id="classer-prev" aria-label="Photo précédente">←</button>
+    <div class="classer-photo" id="classer-photo"><img id="classer-img" alt=""></div>
+    <button type="button" class="classer-arrow" id="classer-next" aria-label="Photo suivante">→</button>
+</div>
+<p id="classer-title" class="muted"></p>
+
+<div class="classer-names" id="classer-chosen"></div>
+<div class="classer-add">
+    <input type="text" id="classer-input" placeholder="Prénoms, puis Entrée" autocomplete="off" autofocus>
+    <button type="button" class="btn" id="classer-add">Ajouter</button>
+</div>
+<div class="classer-known" id="classer-known"></div>
+{% else %}
+<p>Aucune photo à classer.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if photos %}
+<script>
+(function () {
+    var photos = {{ photos|tojson }};
+    var connus = {{ connus|tojson }};
+    var index = 0;
+    var onlyEmpty = false;
+    var startX = null;
+    var status = document.getElementById("classer-status");
+
+    function list() {
+        if (!onlyEmpty) return photos;
+        return photos.filter(function (photo) { return !photo.personnes.length; });
+    }
+
+    function current() {
+        var items = list();
+        if (!items.length) return null;
+        if (index >= items.length) index = 0;
+        if (index < 0) index = items.length - 1;
+        return items[index];
+    }
+
+    function remember(name) {
+        var found = false;
+        for (var i = 0; i < connus.length; i++) {
+            if (connus[i].toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr")) found = true;
+        }
+        if (!found) connus.push(name);
+    }
+
+    function render() {
+        var items = list();
+        var photo = current();
+        document.getElementById("classer-count").textContent = items.length
+            ? (index + 1) + " / " + items.length
+            : "0 photo";
+        var img = document.getElementById("classer-img");
+        var title = document.getElementById("classer-title");
+        if (!photo) {
+            img.removeAttribute("src");
+            title.textContent = "Toutes les photos de ce filtre ont un prénom.";
+            document.getElementById("classer-chosen").innerHTML = "";
+            document.getElementById("classer-known").innerHTML = "";
+            return;
+        }
+        img.src = photo.src;
+        img.alt = photo.title || "";
+        title.textContent = photo.title || "";
+        var chosen = document.getElementById("classer-chosen");
+        chosen.innerHTML = "";
+        photo.personnes.forEach(function (name) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.textContent = name + " ×";
+            button.addEventListener("click", function () {
+                photo.personnes = photo.personnes.filter(function (item) { return item !== name; });
+                render();
+                save(photo);
+            });
+            chosen.appendChild(button);
+        });
+        var known = document.getElementById("classer-known");
+        known.innerHTML = "";
+        connus.forEach(function (name) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.textContent = name;
+            if (photo.personnes.indexOf(name) >= 0) button.className = "is-on";
+            button.addEventListener("click", function () {
+                if (photo.personnes.indexOf(name) >= 0) {
+                    photo.personnes = photo.personnes.filter(function (item) { return item !== name; });
+                } else {
+                    photo.personnes.push(name);
+                }
+                render();
+                save(photo);
+            });
+            known.appendChild(button);
+        });
+    }
+
+    function save(photo) {
+        photo = photo || current();
+        if (!photo) return Promise.resolve();
+        status.textContent = "Enregistrement…";
+        return fetch("/api/photo/personnes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file_id: photo.id, personnes: photo.personnes.join(", ") })
+        }).then(function (response) { return response.json(); }).then(function (body) {
+            if (!body || !body.success) {
+                status.textContent = "Pas enregistré";
+                return;
+            }
+            photo.personnes = body.personnes || [];
+            photo.personnes.forEach(remember);
+            status.textContent = "Enregistré";
+            render();
+            focusInput();
+        }).catch(function () { status.textContent = "Pas enregistré"; });
+    }
+
+    function focusInput() {
+        var input = document.getElementById("classer-input");
+        if (!input) return;
+        input.focus();
+    }
+
+    function addFromInput() {
+        var input = document.getElementById("classer-input");
+        var photo = current();
+        var value = input.value.trim();
+        if (!photo || !value) return;
+        value.split(",").forEach(function (part) {
+            var name = part.trim();
+            if (name) photo.personnes.push(name);
+        });
+        input.value = "";
+        render();
+        save(photo);
+    }
+
+    function go(delta) {
+        var photo = current();
+        var input = document.getElementById("classer-input");
+        if (photo && input.value.trim()) {
+            input.value.split(",").forEach(function (part) {
+                var name = part.trim();
+                if (name) photo.personnes.push(name);
+            });
+            input.value = "";
+            save(photo);
+        }
+        var items = list();
+        if (items.length < 2) { render(); focusInput(); return; }
+        index = (index + delta + items.length) % items.length;
+        render();
+        focusInput();
+    }
+
+    for (var i = 0; i < photos.length; i++) {
+        if (!photos[i].personnes.length) { index = i; break; }
+    }
+
+    document.getElementById("classer-prev").addEventListener("click", function () { go(-1); });
+    document.getElementById("classer-next").addEventListener("click", function () { go(1); });
+    document.getElementById("classer-add").addEventListener("click", addFromInput);
+    document.getElementById("classer-input").addEventListener("keydown", function (event) {
+        if (event.key === "Enter") { event.preventDefault(); go(1); }
+    });
+    document.getElementById("classer-vides").addEventListener("change", function (event) {
+        onlyEmpty = event.target.checked;
+        index = 0;
+        render();
+    });
+    var stage = document.getElementById("classer-photo");
+    stage.addEventListener("pointerdown", function (event) {
+        startX = event.clientX;
+    });
+    stage.addEventListener("pointerup", function (event) {
+        if (startX == null) return;
+        var dx = event.clientX - startX;
+        startX = null;
+        if (dx <= -70) go(1);
+        else if (dx >= 70) go(-1);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.target && event.target.matches && event.target.matches("input, textarea")) return;
+        if (event.key === "ArrowRight") go(1);
+        if (event.key === "ArrowLeft") go(-1);
+    });
+    render();
+    focusInput();
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -37,6 +37,7 @@ from config_ia import (
     WORD_SENTENCES,
 )
 from services.catalog import letter_specs, phrases, word_phrases, word_slug, words_for
+from services.compter import compter_phrases
 from services.storage import load_db, update_db
 
 _gen_lock = threading.Lock()
@@ -193,6 +194,16 @@ def list_generation_items(db=None):
             "method": "direct",
             "carriers": [],
         })
+    for key, text in compter_phrases():
+        items.append({
+            "id": "compter/" + key,
+            "kind": "phrase",
+            "label": text,
+            "text": text,
+            "file": "compter/{}.wav".format(key),
+            "method": "direct",
+            "carriers": [],
+        })
     return items
 
 
@@ -228,6 +239,123 @@ def write_manifest(slug, manifest):
         handle.write("\n")
     os.replace(tmp, path)
     return manifest
+
+
+def spoken_line(item):
+    """La phrase à lire au micro : celle que Manon entendra."""
+    carriers = item.get("carriers") or []
+    if item.get("method") == "sentence" and carriers:
+        return str(carriers[0])
+    return str(item.get("text") or "")
+
+
+def should_generate(item, current, only_missing, voice_id):
+    """Une prise au micro n'est jamais écrasée par la génération."""
+    current = current or {}
+    if current.get("source") == "manuel" and current.get("status") == "ok":
+        return False
+    if only_missing and current.get("status") == "ok":
+        same_text = current.get("text") == item.get("text")
+        same_phones = current.get("phonemes") == item.get("phonemes")
+        same_method = (current.get("method") or "direct") == item.get("method", "direct")
+        stale_sentence = (
+            item.get("method") == "sentence"
+            and not current.get("carrier_custom")
+            and current.get("carrier_text") not in (item.get("carriers") or [])
+        )
+        same_voice = current.get("voice_id") == voice_id
+        if same_text and same_phones and same_method and same_voice and not stale_sentence:
+            return False
+    return True
+
+
+def save_manual_take(slug, item_id, audio, db=None):
+    """Range un WAV enregistré à la place de la synthèse, pour cette voix."""
+    if not isinstance(audio, (bytes, bytearray)) or len(audio) < 44:
+        raise ValueError("Le fichier n'est pas un WAV.")
+    if audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+        raise ValueError("Le fichier n'est pas un WAV.")
+    if len(audio) > 2 * 1024 * 1024:
+        raise ValueError("Enregistrement trop lourd.")
+    if ".." in str(slug) or not str(slug).replace("-", "").replace("_", "").isalnum():
+        raise ValueError("Voix inconnue.")
+    db = db if db is not None else load_db()
+    items = {item["id"]: item for item in list_generation_items(db)}
+    item = items.get(item_id)
+    if not item or ".." in str(item.get("file") or ""):
+        raise KeyError(item_id)
+    try:
+        duration = wav_duration(audio)
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("WAV illisible.") from exc
+    if duration < 0.15 or duration > 12:
+        raise ValueError("L'enregistrement doit durer entre 0,2 et 12 secondes.")
+    dest = os.path.join(voices_audio_dir(), slug, item["file"])
+    _save_audio(dest, audio)
+    prompt = spoken_line(item)
+    manifest = read_manifest(slug)
+    manifest.setdefault("items", {})[item_id] = {
+        "status": "ok",
+        "text": item.get("text"),
+        "phonemes": item.get("phonemes"),
+        "method": item.get("method") or "direct",
+        "carrier_text": prompt if prompt != item.get("text") else None,
+        "carrier_custom": True,
+        "source": "manuel",
+        "file": item["file"],
+        "bytes": len(audio),
+        "duration": round(duration, 2),
+        "model": "manuel",
+        "voice_id": "manuel",
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    write_manifest(slug, manifest)
+    return manifest["items"][item_id]
+
+
+RECORD_GROUPS = (
+    ("compter", "Comptage"),
+    ("phrases", "Phrases"),
+    ("lettres", "Lettres"),
+    ("touches", "Lettres touchées"),
+    ("mots", "Mots"),
+)
+
+
+def recording_lines(slug, db=None):
+    """Phrases à lire, groupées, avec l'état de la prise manuelle."""
+    db = db if db is not None else load_db()
+    stored = (read_manifest(slug).get("items") or {})
+    grouped = {key: [] for key, _label in RECORD_GROUPS}
+    for item in list_generation_items(db):
+        group = str(item.get("id") or "").split("/", 1)[0]
+        if group not in grouped:
+            continue
+        entry = stored.get(item["id"]) or {}
+        full = os.path.join(voices_audio_dir(), slug, item["file"])
+        present = entry.get("status") == "ok" and os.path.isfile(full)
+        manual = present and entry.get("source") == "manuel"
+        grouped[group].append({
+            "id": item["id"],
+            "prompt": spoken_line(item),
+            "label": item.get("label") or "",
+            "done": manual,
+            "manual": manual,
+            "url": "/static/audio/voices/{}/{}".format(slug, item["file"]) if present else "",
+        })
+    sections = []
+    for key, label in RECORD_GROUPS:
+        lines = grouped[key]
+        if not lines:
+            continue
+        sections.append({
+            "id": key,
+            "label": label,
+            "lines": lines,
+            "done": sum(1 for line in lines if line["done"]),
+            "total": len(lines),
+        })
+    return sections
 
 
 def progress_for(slug, db=None):
@@ -713,20 +841,8 @@ def generate_all(slug, only_missing=False):
     todo = []
     for item in items:
         current = stored.get(item["id"]) or {}
-        if only_missing and current.get("status") == "ok":
-            # Regénérer si le prompt ou les phonèmes ont changé.
-            same_text = current.get("text") == item.get("text")
-            same_phones = current.get("phonemes") == item.get("phonemes")
-            same_method = (current.get("method") or "direct") == item.get("method", "direct")
-            stale_sentence = (
-                item.get("method") == "sentence"
-                and not current.get("carrier_custom")
-                and current.get("carrier_text") not in (item.get("carriers") or [])
-            )
-            same_voice = current.get("voice_id") == _voice_for_item(slug, item, db)
-            if same_text and same_phones and same_method and same_voice and not stale_sentence:
-                continue
-        todo.append(item)
+        if should_generate(item, current, only_missing, _voice_for_item(slug, item, db)):
+            todo.append(item)
     if not todo:
         _set_job(slug, running=False, done=0, total=0, message="Rien à générer")
         return get_job(slug)

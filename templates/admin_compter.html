@@ -1,0 +1,48 @@
+{% extends 'admin_base.html' %}
+{% block title %}Comptage{% endblock %}
+{% block heading %}Comptage{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('admin_extra.compter_lock') }}" class="admin-form">
+  <label>Nombres déjà sûrs
+    <select name="knower">
+      {% for n in range(knower_max + 1) %}
+      <option value="{{ n }}" {% if state.knower == n %}selected{% endif %}>
+        {% if n == 0 %}aucun — on commence à un{% else %}jusqu'à {{ n }}{% endif %}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Étape du nombre en cours
+    <select name="phase">
+      {% for phase in phases %}
+      <option value="{{ phase }}" {% if state.phase == phase %}selected{% endif %}>{{ phase_labels[phase] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="check">
+    <input type="checkbox" name="locked" {% if state.locked %}checked{% endif %}>
+    Verrouiller (pas d’adaptation automatique)
+  </label>
+  <button type="submit" class="btn primary">Enregistrer</button>
+</form>
+
+<h2>Essais récents</h2>
+<table class="admin-table">
+  <thead><tr><th>Nombre</th><th>Jeu</th><th>Étape</th><th>Réussi</th><th>Aide</th><th>Révision</th><th>Quand</th></tr></thead>
+  <tbody>
+    {% for item in state.recent %}
+    <tr>
+      <td>{{ item.n }}</td>
+      <td>{{ item.kind }}</td>
+      <td>{{ item.phase }}</td>
+      <td>{{ 'oui' if item.success else 'non' }}</td>
+      <td>{{ 'oui' if item.aide else 'non' }}</td>
+      <td>{{ 'oui' if item.review else 'non' }}</td>
+      <td>{{ item.ts }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7">Aucun essai pour l’instant.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

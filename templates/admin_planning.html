@@ -1,11 +1,8 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Admin Planning - OnigiriX</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% extends 'admin_base.html' %}
+{% block title %}Planning{% endblock %}
+{% block heading %}Planning{% endblock %}
+{% block head %}
     <style>
-        body { font-family: 'Lato', sans-serif; background: #f4f4f4; padding: 20px; }
         .container { max-width: 1000px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
         
         /* Système d'Onglets */
@@ -50,13 +47,8 @@
         .recording-pulse { animation: pulse 1s infinite; background: #d32f2f; }
         @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
     </style>
-</head>
-<body>
-
-    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h1>⚙️ ADMINISTRATION DU TEMPS</h1>
-        <a href="{{ url_for('index') }}" class="nav-btn" style="background: #333; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">RETOUR ACCUEIL</a>
-    </header>
+{% endblock %}
+{% block content %}
 
     <div class="container">
         <div class="tab-bar">
@@ -479,5 +471,4 @@
             }
         }
     </script>
-</body>
-</html>
+{% endblock %}

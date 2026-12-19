@@ -1,6 +1,7 @@
-{% extends 'base.html' %}
-
-{% block content %}
+{% extends 'admin_base.html' %}
+{% block title %}Mots{% endblock %}
+{% block heading %}Mots{% endblock %}
+{% block head %}
 <style>
     /* Styles conservés */
     .admin-panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 800px; margin: 0 auto; }
@@ -20,8 +21,8 @@
     .btn-del { background: #ff4444; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
     .btn-cancel { background: #777; color: white; border: none; padding: 15px; width: 100%; border-radius: 4px; font-size: 1.1rem; cursor: pointer; margin-top: 10px; display: none; }
 </style>
-
-<h1>Administration Écriture</h1>
+{% endblock %}
+{% block content %}
 
 <div class="admin-panel">
     

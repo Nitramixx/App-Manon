@@ -14,6 +14,14 @@ LOG_MAX_BYTES = 64 * 1024
 LOG_TARGET_MAX_LEN = 120
 
 PALIER_ORDER = ("1a", "1b", "2a", "2b", "2c", "3a")
+
+# Compter : un nombre cible à la fois, de 1 jusqu'à 5.
+# Deux réussites font passer à l'étape suivante. Deux aides de suite
+# sur l'épreuve sans indice ramènent à « donne-moi » avec les emplacements.
+COMPTER_MAX = 5
+COMPTER_SESSION = 4
+COMPTER_ADVANCE = 2
+COMPTER_HELP_BACK = 2
 PROGRESS_WINDOW = 10
 PROGRESS_PROMOTE_MIN = 8
 PROGRESS_DEMOTE_MAX = 4

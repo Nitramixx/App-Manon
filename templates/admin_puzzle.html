@@ -1,51 +1,40 @@
-{% extends 'base.html' %}
-
+{% extends 'admin_base.html' %}
+{% block title %}Puzzle{% endblock %}
+{% block heading %}Puzzle{% endblock %}
 {% block content %}
-<div class="container" style="text-align: center;">
-    <h1>🧩 Configurer le Puzzle</h1>
+<form action="{{ url_for('save_puzzle_config') }}" method="POST" class="admin-form">
+    <p>
+        Niveau actuel : <strong>{{ config.level }} × {{ config.level }}</strong>
+        {% if config.locked %}— verrouillé{% else %}— il monte tout seul{% endif %}.
+        Puzzles finis d'affilée : {{ config.streak }} / 3. Abandons : {{ config.abandons }} / 2.
+    </p>
+    <p class="muted">+1 niveau après 3 puzzles finis d'affilée, −1 après 2 abandons.</p>
 
-    <div class="card-link" style="background: white; cursor: default;">
-        <form action="{{ url_for('save_puzzle_config') }}" method="POST">
+    <fieldset>
+        <legend>Taille de la grille</legend>
+        <div class="level-choices">
+            {% for n in niveaux %}
+            <label>
+                <input type="radio" name="level" value="{{ n }}" {% if config.level == n %}checked{% endif %}>
+                {{ n }} × {{ n }}
+            </label>
+            {% endfor %}
+        </div>
+    </fieldset>
 
-            <div style="margin-bottom: 30px;">
-                <h3>Niveau (taille de la grille)</h3>
-                <p style="color: #555;">
-                    Niveau actuel : <strong>{{ config.level }} × {{ config.level }}</strong>
-                    {% if config.locked %}— 🔒 verrouillé{% else %}— monte tout seul{% endif %}<br>
-                    Puzzles finis d'affilée : {{ config.streak }} / 3 · Abandons : {{ config.abandons }} / 2
-                </p>
-                <p style="color: #777; font-size: 0.95rem;">+1 niveau après 3 puzzles finis d'affilée, −1 après 2 abandons. Pas de chrono.</p>
-                <div style="display: flex; justify-content: center; gap: 20px; color: black; flex-wrap: wrap;">
-                    {% for n in niveaux %}
-                    <label class="tag-card {% if config.level == n %}all{% endif %}" style="cursor: pointer;">
-                        <input type="radio" name="level" value="{{ n }}" {% if config.level == n %}checked{% endif %}>
-                        {{ n }} x {{ n }}
-                    </label>
-                    {% endfor %}
-                </div>
-                <label style="display: inline-flex; gap: 10px; align-items: center; margin-top: 18px; color: black; font-size: 1.1rem; cursor: pointer;">
-                    <input type="checkbox" name="locked" {% if config.locked %}checked{% endif %} style="width: 24px; height: 24px;">
-                    🔒 Verrouiller ce niveau (il ne bouge plus tout seul)
-                </label>
-            </div>
+    <label class="check">
+        <input type="checkbox" name="locked" {% if config.locked %}checked{% endif %}>
+        Verrouiller ce niveau
+    </label>
 
-            <hr>
+    <label>Façon de déplacer les pièces
+        <select name="mode">
+            <option value="swap" {% if config.mode == 'swap' %}selected{% endif %}>Clic et échange</option>
+            <option value="drag" {% if config.mode == 'drag' %}selected{% endif %}>Glisser sur la grille</option>
+            <option value="tray" {% if config.mode == 'tray' %}selected{% endif %}>Pièces en bas, à placer sur le modèle</option>
+        </select>
+    </label>
 
-            <div style="margin-bottom: 30px;">
-                <h3>Mode de Jeu</h3>
-                <p>Comment déplacer les pièces ?</p>
-                <select name="mode" style="font-size: 1.5rem; padding: 10px; border-radius: 10px; width: 80%;">
-                    <option value="swap" {% if config.mode == 'swap' %}selected{% endif %}>👆 CLIC & ÉCHANGE (Recommandé - Plus calme)</option>
-                    <option value="drag" {% if config.mode == 'drag' %}selected{% endif %}>✋ GLISSER SUR LA GRILLE (Drag & Drop)</option>
-                    <option value="tray" {% if config.mode == 'tray' %}selected{% endif %}>🧩 PIÈCES EN BAS (placer sur le modèle)</option>
-                </select>
-            </div>
-
-            <button type="submit" class="btn-done">💾 ENREGISTRER</button>
-        </form>
-    </div>
-
-    <br>
-    <a href="{{ url_for('admin') }}" class="btn-back" style="background: #999;">RETOUR ADMIN</a>
-</div>
+    <button type="submit" class="btn primary">Enregistrer</button>
+</form>
 {% endblock %}

@@ -11,6 +11,7 @@ from services.audio_catalog import active_slug, resolve_audio
 from services.catalog import phrases
 from services.personnes import prenoms_distincts, voix_id
 from services.storage import load_db
+from services.voix_famille import url_prise
 
 voix_bp = Blueprint("voix", __name__)
 
@@ -33,10 +34,12 @@ def api_voix():
     except (OSError, ValueError):
         db = {}
     slug = active_slug(db)
-    prenoms = {
-        prenom: {"text": prenom, "url": resolve_audio(voix_id(prenom), slug)}
-        for prenom in prenoms_distincts(db)
-    }
+    prenoms = {}
+    for prenom in prenoms_distincts(db):
+        prenoms[prenom] = {
+            "text": prenom,
+            "url": url_prise(prenom, "prenom") or resolve_audio(voix_id(prenom), slug),
+        }
     response = jsonify({"phrases": phrases_catalogue(db), "prenoms": prenoms})
     response.headers["Cache-Control"] = "no-store"
     return response

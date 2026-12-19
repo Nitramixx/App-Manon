@@ -4,12 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Administration{% endblock %} — Manon</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css', v=(asset_v('css/admin.css') if asset_v is defined else 1)) }}">
     {% block head %}{% endblock %}
 </head>
 <body class="admin-body">
     <header class="admin-top">
+        {% block top %}
         <a href="{{ url_for('admin') }}" class="admin-back">← Panneau d'administration</a>
+        {% endblock %}
         <a href="/" class="admin-site">Retour au site</a>
     </header>
 

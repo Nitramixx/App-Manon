@@ -6,6 +6,7 @@
 <p class="flash error">Sans clé Mistral, la validation appellera l’API et échouera. Tu peux quand même préparer l’enregistrement.</p>
 {% endif %}
 
+<p class="muted">Cet extrait sert de modèle : Mistral imite la voix et génère les phrases. Pour dire toi-même chaque phrase, ouvre <a href="{{ url_for('admin_extra.voice_record') }}">Enregistrer les phrases</a>.</p>
 <p id="form-status" class="flash ok" hidden>Envoi vers Mistral en cours… ne ferme pas la page (ça peut prendre une minute).</p>
 
 <form method="post" enctype="multipart/form-data" class="admin-form" id="voice-form">

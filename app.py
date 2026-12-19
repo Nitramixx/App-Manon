@@ -1954,9 +1954,11 @@ def puzzle_game(photo_id):
 
 from blueprints.logger import logger_bp
 from blueprints.mots import mots_bp
+from blueprints.compter import compter_bp
 from blueprints.admin_voix import admin_bp
 app.register_blueprint(logger_bp)
 app.register_blueprint(mots_bp)
+app.register_blueprint(compter_bp)
 app.register_blueprint(admin_bp)
 
 from blueprints.voix import voix_bp

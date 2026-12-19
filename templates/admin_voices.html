@@ -6,12 +6,17 @@
 <p class="flash error">Clé Mistral absente dans .env — le clonage et la génération sont indisponibles hors ligne.</p>
 {% endif %}
 
-<p class="admin-actions">
-  <a class="btn primary" href="{{ url_for('admin_extra.voice_new') }}">Ajouter une voix</a>
-  <form class="inline" method="post" action="{{ url_for('admin_extra.voice_default') }}">
-    <button class="btn" type="submit">Générer la voix par défaut</button>
-  </form>
-</p>
+<div class="panel">
+  <p>Deux outils, deux usages. Une seule voix est active : c'est elle que Manon entend.</p>
+  <p class="admin-actions">
+    <a class="btn primary" href="{{ url_for('admin_extra.voice_record') }}">Enregistrer les phrases</a>
+    <a class="btn" href="{{ url_for('admin_extra.voice_new') }}">Ajouter une voix</a>
+    <form class="inline" method="post" action="{{ url_for('admin_extra.voice_default') }}">
+      <button class="btn" type="submit">Générer la voix par défaut</button>
+    </form>
+  </p>
+  <p class="muted">Enregistrer les phrases : tu lis chaque texte, et cette prise remplace la voix automatique. Ajouter une voix : un extrait d'environ 30 secondes, Mistral imite cette voix et génère toutes les phrases.</p>
+</div>
 
 <table class="admin-table">
   <thead>
