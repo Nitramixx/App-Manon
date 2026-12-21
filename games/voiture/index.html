@@ -146,6 +146,7 @@
     try { storedLevel = parseInt(localStorage.getItem(LEVEL_KEY) || '0', 10) || 0; } catch (e) {}
     if (storedLevel < 0 || storedLevel > 4) storedLevel = 0;
     var difficulty      = storedLevel > 0 ? storedLevel - 1 : 0; // on reprend un cran sous le dernier niveau
+    var curvePull       = 0;                      // le virage emporte la voiture : Manon doit tourner elle-même
     var seenSection     = -1;
     var sectionTime     = 0;
     var sectionOff      = 0;
@@ -211,6 +212,12 @@
         playerX = playerX - dx;
       else if (keyRight)
         playerX = playerX + dx;
+
+      var cruiseCap = maxSpeed * 0.28;
+      var cruiseRatio = cruiseCap > 0 ? Math.min(1, speed / cruiseCap) : 0;
+      var pull = cruiseRatio * (playerSegment.curve / ROAD.CURVE.EASY) * curvePull;
+      pull = Util.limit(pull, -0.85, 0.85);
+      playerX = playerX - dx * pull;
 
       driveSeconds += dt;
       var cruise = Math.min(maxSpeed * 0.28, maxSpeed * 0.13 + driveSeconds * maxSpeed * 0.008);
@@ -592,36 +599,38 @@
       addRoad(num, num, num, -ROAD.CURVE.EASY, -lastY()/segmentLength);
     }
 
-    // Les virages sont sur la route. La voiture ne se décale pas toute seule :
-    // elle reste dans sa file, et Manon la déplace avec les flèches.
+    // Pas d'autopilote : dans un virage, la voiture glisse vers l'extérieur et Manon tourne avec les flèches.
+    // pull : part du braquage que le virage « facile » (courbe 2) emporte à vitesse de croisière.
+    // Les virages moyens (courbe 4) emportent le double, plafonné à 85 % du braquage.
     var LEVELS = [
-      { curves: [
+      { pull: 0.42, curves: [
           { at: 160, enter: 24, hold: 50, leave: 24, curve: 2 }
         ], obstacles: [] },
-      { curves: [
+      { pull: 0.42, curves: [
           { at: 120, enter: 20, hold: 40, leave: 20, curve: 2 }
         ], obstacles: [
           { at: 50, offset: 0.78 }, { at: 280, offset: -0.78 }
         ] },
-      { curves: [
+      { pull: 0.58, curves: [
           { at: 40, enter: 22, hold: 70, leave: 22, curve: 2 },
           { at: 200, enter: 22, hold: 70, leave: 22, curve: -2 }
         ], obstacles: [
           { at: 24, offset: 0.74 }, { at: 172, offset: -0.74 }, { at: 332, offset: 0.74 }
         ] },
-      { curves: [
+      { pull: 0.36, curves: [
           { at: 70, enter: 24, hold: 50, leave: 24, curve: 4 },
           { at: 220, enter: 24, hold: 55, leave: 24, curve: -4 }
         ], obstacles: [
           { at: 36, offset: 0.26 }, { at: 190, offset: -0.26 }, { at: 340, offset: 0.28 }
         ] },
-      { curves: [
+      { pull: 0.36, curves: [
           { at: 120, enter: 28, hold: 90, leave: 28, curve: 4 }
         ], obstacles: [
           { at: 28, offset: 0.24 }, { at: 58, offset: -0.28 }, { at: 88, offset: 0.26 },
           { at: 300, offset: -0.26 }, { at: 336, offset: 0.30 }
         ] }
     ];
+    curvePull = LEVELS[difficulty].pull;
     paintPips();
 
     function paintPips() {
@@ -639,6 +648,7 @@
       var next = Math.max(0, Math.min(LEVELS.length - 1, level));
       if (next === difficulty) return;
       difficulty = next;
+      curvePull = LEVELS[difficulty].pull;
       try { localStorage.setItem(LEVEL_KEY, String(difficulty)); } catch (e) {}
       paintPips();
     }
