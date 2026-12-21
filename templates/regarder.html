@@ -7,12 +7,13 @@
 {% block content %}
 <div class="accueil">
     <h1 class="page-title">REGARDER</h1>
-    <div class="portes portes-quatre">
+    <div class="portes portes-quatre portes-cinq">
         {% for lien, log_id, icone, emoji, nom in [
             (url_for('music_random'), 'regarder-musique', 'Musique.png', '🎵', 'MUSIQUE'),
             (url_for('photos_menu'), 'regarder-photo', 'Photos.png', '📷', 'PHOTO'),
             (url_for('videos_menu'), 'regarder-video', 'Vidéos.png', '🎬', 'VIDEO'),
             (url_for('story_menu'), 'regarder-histoire', 'Histoires.png', '📖', 'HISTOIRE'),
+            (url_for('famille.famille'), 'regarder-famille', 'Famille.png', '👨‍👩‍👧', 'FAMILLE'),
         ] %}
         <a href="{{ lien }}" class="card-link porte" data-log-id="{{ log_id }}">
             <div class="icon porte-image"><img src="{{ url_for('static', filename='uploads/icones/' + icone) }}" alt="" onerror="this.replaceWith('{{ emoji }}')"></div>

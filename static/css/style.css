@@ -1643,3 +1643,37 @@ main:has(> .accueil) { display: flex; flex-direction: column; max-width: max(120
 
 .puzzle-win { flex-direction: column; gap: 20px; }
 .puzzle-win-choix { pointer-events: auto; background: rgba(253, 242, 248, 0.9); }
+
+/* =================================================================
+   --- MA FAMILLE : le bassin des visages ---
+   ================================================================= */
+.famille-bassin {
+    position: relative;
+    height: calc(100vh - 210px);
+    min-height: 420px;
+    margin-bottom: 24px;
+    border: 5px solid #fff;
+    border-radius: 28px;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #ffffff 0%, #fdf2f8 55%, #fbe3ee 100%);
+    box-shadow: 0 10px 40px rgba(244, 114, 182, 0.18);
+    touch-action: none;
+    cursor: crosshair;
+}
+.famille-bassin canvas { display: block; width: 100%; height: 100%; }
+.famille-vide {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    color: #6b5b63;
+    font-size: 1rem;
+    text-align: center;
+}
+.portes-cinq { gap: 20px; }
+.portes-cinq .card-link.porte { font-size: 1.6rem; padding: 24px 12px 20px; }
+.portes-cinq .card-link .porte-image img { width: 160px; height: 160px; }

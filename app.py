@@ -2010,6 +2010,8 @@ from blueprints.personnes import personnes_bp
 app.register_blueprint(personnes_bp)
 from blueprints.rapport import rapport_bp
 app.register_blueprint(rapport_bp)
+from blueprints.famille import famille_bp
+app.register_blueprint(famille_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'

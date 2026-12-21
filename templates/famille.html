@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}Ma famille - Jeux Manon{% endblock %}
+{% block game_name %}famille{% endblock %}
+{% block home_url %}{{ url_for('regarder') }}{% endblock %}
+{% block home_label %}REGARDER{% endblock %}
+{% block nav %}MA FAMILLE{% endblock %}
+
+{% block content %}
+<div class="famille-bassin" id="famille-bassin" data-log-id="famille-bassin">
+    <canvas id="famille-canvas" aria-label="Les visages de la famille"></canvas>
+    {% if not proches %}
+    <p class="famille-vide">Ajoute des prénoms sur les photos dans l'admin pour voir la famille ici.</p>
+    {% endif %}
+</div>
+<script id="famille-data" type="application/json">{{ proches|tojson }}</script>
+<script src="{{ url_for('static', filename='js/famille.js', v=asset_v('js/famille.js')) }}"></script>
+{% endblock %}

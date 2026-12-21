@@ -24,6 +24,7 @@
     [/^\/music\/?$/, "lieu_musique"],
     [/^\/videos\/?$/, "lieu_videos"],
     [/^\/story_menu\/?$/, "lieu_histoires"],
+    [/^\/famille\/?$/, "lieu_famille"],
     [/^\/planning\/?$/, "lieu_calendrier"],
     [/^\/writing\/?$/, "lieu_ecriture"],
     [/^\/compter\/?$/, "lieu_compter_faim"],
@@ -287,6 +288,7 @@
     say: say,
     sayText: sayText,
     sayPrenom: sayPrenom,
+    play: playLine,
     hasPrenom: hasPrenom,
     stop: stop
   };

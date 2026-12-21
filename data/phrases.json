@@ -18,6 +18,7 @@
   {"id": "lieu_musique", "text": "La musique !"},
   {"id": "lieu_videos", "text": "Les vidéos !"},
   {"id": "lieu_histoires", "text": "Les histoires !"},
+  {"id": "lieu_famille", "text": "Ma famille !"},
   {"id": "lieu_calendrier", "text": "Le calendrier !"},
   {"id": "lieu_ecriture", "text": "On écrit !"},
   {"id": "lieu_compter_faim", "text": "Qui a faim ?"},
