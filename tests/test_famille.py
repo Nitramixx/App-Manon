@@ -47,3 +47,12 @@ def test_veille_depuis_l_accueil():
     assert 'window.location.href = "/famille"' in accueil
     assert accueil.count("card-link porte") == 3     # pas de quatrième porte
     assert 'href="/famille"' not in client.get("/regarder").data.decode("utf-8")
+
+
+def test_bulles_de_l_accueil(base):
+    from app import app
+
+    client = app.test_client()
+    data = client.get("/api/famille").get_json()
+    assert [p["nom"] for p in data] == ["Mamie", "Papa", "Tata"]
+    assert "js/famille_bulles.js" in client.get("/").data.decode("utf-8")

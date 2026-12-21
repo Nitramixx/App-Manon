@@ -164,6 +164,25 @@
     ctx.restore();
   }
 
+  /* Arrivée depuis une bulle de l'accueil : cette personne dit coucou en premier. */
+  var invite = null;
+  try { invite = new URLSearchParams(location.search).get("coucou"); } catch (e) {}
+  var accueilli = !invite;
+
+  function accueillir() {
+    accueilli = true;
+    var it = null;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].kind === "f" && items[i].p.nom === invite) { it = items[i]; break; }
+    }
+    if (!it) return;
+    montrer(it, "Coucou Manon !");
+    var v = voix();
+    if (!v) return;
+    if (v.play && it.p.coucou) v.play({ url: it.p.coucou, text: "Coucou Manon !" });
+    else v.sayPrenom(it.p.nom, "coucou");
+  }
+
   var last = performance.now(), entreeFinie = false;
   var v0 = voix();
   if (v0 && v0.entree) v0.entree.then(function () { entreeFinie = true; }, function () { entreeFinie = true; });
@@ -174,7 +193,8 @@
     ang += dt * (reduce ? 0.03 : 0.09);
     var tt = ptr.dans ? (ptr.y / H - 0.5) * 0.35 : 0;
     tilt += (tt - tilt) * dt * 2;
-    if (entreeFinie && now > prochain && !hl) coucou();
+    if (entreeFinie && !accueilli) accueillir();
+    else if (entreeFinie && now > prochain && !hl) coucou();
 
     var cx = W / 2, cy = H * 0.5, R = Math.min(W * 0.42, H * 0.6);
     var ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -214,7 +234,13 @@
       it.ox += it.vx * dt; it.oy += it.vy * dt;
       it.sx = bx + it.ox; it.sy = by + it.oy;
       var s = it.base * f * (R / 300);
-      if (hl && hl.it === it) s *= 1 + 1.4 * ease(hl.t);
+      if (hl && hl.it === it) {
+        // Le visage qui parle vient vers le milieu pour ne jamais sortir de l'écran.
+        var e0 = ease(hl.t);
+        s *= 1 + 1.4 * e0;
+        it.sx += (cx - it.sx) * 0.5 * e0;
+        it.sy += (cy + H * 0.06 - it.sy) * 0.5 * e0;
+      }
       it.sr = it.kind === "f" ? s / 2 : s;
     }
 

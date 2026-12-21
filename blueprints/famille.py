@@ -5,7 +5,7 @@ Toucher un visage fait dire « C'est Mamie ! » ; de temps en temps un visage
 grossit et dit « Coucou Manon ! » avec sa propre voix si elle existe.
 """
 
-from flask import Blueprint, render_template
+from flask import Blueprint, jsonify, render_template
 
 from blueprints.personnes import _photo_src
 from services.personnes import _key, photos_with_person, prenoms_distincts
@@ -43,3 +43,15 @@ def famille():
     except (OSError, ValueError):
         db = {}
     return render_template("famille.html", proches=proches(db))
+
+
+@famille_bp.route("/api/famille")
+def api_famille():
+    """Les proches pour les bulles de l'accueil."""
+    try:
+        db = load_db()
+    except (OSError, ValueError):
+        db = {}
+    response = jsonify(proches(db))
+    response.headers["Cache-Control"] = "no-store"
+    return response
