@@ -1,4 +1,4 @@
-"""Ma famille : la page s'ouvre, liste les proches et se trouve dans Regarder."""
+"""Ma famille : la page s'ouvre, liste les proches et sert d'écran de veille à l'accueil."""
 
 import json
 
@@ -39,8 +39,11 @@ def test_page_famille(base):
     assert '"nom": "Mamie"' in page or '"nom":"Mamie"' in page
 
 
-def test_tuile_dans_regarder():
+def test_veille_depuis_l_accueil():
     from app import app
 
-    regarder = app.test_client().get("/regarder").data.decode("utf-8")
-    assert 'href="/famille"' in regarder
+    client = app.test_client()
+    accueil = client.get("/").data.decode("utf-8")
+    assert 'window.location.href = "/famille"' in accueil
+    assert accueil.count("card-link porte") == 3     # pas de quatrième porte
+    assert 'href="/famille"' not in client.get("/regarder").data.decode("utf-8")

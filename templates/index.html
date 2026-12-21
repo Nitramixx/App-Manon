@@ -54,6 +54,24 @@
     </a>
     </div>
 
+    {# Écran de veille : sans toucher l'accueil pendant un moment, la famille vient dire coucou. #}
+    <script>
+        (function () {
+            var VEILLE_MS = 90 * 1000;
+            var timer = null;
+            function arm() {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    window.location.href = "{{ url_for('famille.famille') }}";
+                }, VEILLE_MS);
+            }
+            ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(function (type) {
+                document.addEventListener(type, arm, { passive: true });
+            });
+            arm();
+        })();
+    </script>
+
     <div id="admin-hotspot" title="" aria-hidden="true" style="position:fixed; top:0; right:0; width:72px; height:72px; z-index:50;"></div>
 
     <script>

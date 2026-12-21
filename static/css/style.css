@@ -1647,16 +1647,26 @@ main:has(> .accueil) { display: flex; flex-direction: column; max-width: max(120
 /* =================================================================
    --- MA FAMILLE : le bassin des visages ---
    ================================================================= */
+/* Plein écran : seul le bouton maison reste, posé sur l'eau. */
+body[data-game="famille"] { overflow: hidden; }
+body[data-game="famille"] header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    z-index: 1000;
+}
+body[data-game="famille"] .main-nav { padding: 0; box-shadow: none; }
+body[data-game="famille"] .main-nav .nav-left > span,
+body[data-game="famille"] .nav-breadcrumb { display: none; }
+body[data-game="famille"] main.container { max-width: none; padding: 0; }
 .famille-bassin {
-    position: relative;
-    height: calc(100vh - 210px);
-    min-height: 420px;
-    margin-bottom: 24px;
-    border: 5px solid #fff;
-    border-radius: 28px;
-    overflow: hidden;
+    position: fixed;
+    inset: 0;
     background: radial-gradient(ellipse at 50% 45%, #ffffff 0%, #fdf2f8 55%, #fbe3ee 100%);
-    box-shadow: 0 10px 40px rgba(244, 114, 182, 0.18);
     touch-action: none;
     cursor: crosshair;
 }
@@ -1674,6 +1684,3 @@ main:has(> .accueil) { display: flex; flex-direction: column; max-width: max(120
     font-size: 1rem;
     text-align: center;
 }
-.portes-cinq { gap: 20px; }
-.portes-cinq .card-link.porte { font-size: 1.6rem; padding: 24px 12px 20px; }
-.portes-cinq .card-link .porte-image img { width: 160px; height: 160px; }
