@@ -1,0 +1,51 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fdf2f8; }
+#appli { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* Même gabarit que la maison et « autre jeu » (maison.css).
+   Décalé du bord : le coin haut droit de l'accueil est l'accès admin (72 px),
+   et le jeu du chat y range ses jauges. */
+#musique-bouton {
+    position: fixed;
+    top: 12px;
+    right: 92px;
+    z-index: 10;
+    width: 80px;
+    height: 80px;
+    box-sizing: border-box;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid #fff;
+    border-radius: 20px;
+    background: #fbc4cb;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    font-size: 2.8rem;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+#musique-bouton[hidden] { display: none; }
+#musique-bouton:active { transform: scale(0.94); }
+#musique-bouton .pastille {
+    position: absolute;
+    right: -10px;
+    bottom: -10px;
+    width: 36px;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 6px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #f472b6;
+}
+#musique-bouton svg { display: block; width: 100%; height: 100%; fill: #fff; }
+#musique-bouton .signe-lecture { display: none; }
+#musique-bouton.en-pause { background: #e5e7eb; }
+#musique-bouton.en-pause .note { opacity: .45; }
+#musique-bouton.en-pause .signe-pause { display: none; }
+#musique-bouton.en-pause .signe-lecture { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+    #musique-bouton:not(.en-pause) .note { animation: musique-balance 1.6s ease-in-out infinite alternate; }
+}
+@keyframes musique-balance { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }

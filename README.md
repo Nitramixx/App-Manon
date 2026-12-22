@@ -92,7 +92,7 @@ Trois portes et un bandeau (logique dans `services/parcours.py`) :
 | **Compter** | `/compter` | « Qui a faim ? ». Séance de 5 essais : regarde, répète après moi, donne-moi (elle décide seule et touche le personnage pour finir), montre-moi, donne-moi. Nombre suivant : 3 « donne-moi » justes du premier coup sur 4, sur 2 jours (`services/compter.py`). Micro facultatif : `static/js/ecoute.js` détecte seulement qu'elle a parlé, rien n'est enregistré ; à autoriser une fois par PC dans `/admin/compter` |
 | **Memory** | `/memory`, `/memory/play/<tag>` | 1 ou 2 joueurs sur photos taguées |
 | **Puzzle** | `/puzzle`, `/puzzle/play/<id>` | Découpe d’images (Pillow), difficulté configurable |
-| **Musique** | `/music`, `/music/playlist/<tag>` | Radio aléatoire et playlists par thème |
+| **Musique** | `/music`, `/music/playlist/<tag>` | Radio aléatoire et playlists par thème. La musique continue dans le reste de l'appli : `/` ouvre un cadre qui ne se recharge jamais (`static/js/cadre.js`) et affiche les pages dans une iframe. Bouton 🎵 en haut à droite pour mettre en pause. Pendant la musique, les bruitages et félicitations se taisent ; les consignes restent. Nouveau jeu : charger `son.js` avant `voix.js`, et tester `ManonSon.silence()` avant un bruitage. Page avec son propre son : `{% block musique %}pause{% endblock %}` |
 | **Photos** | `/photos`, `/photos/tag/<tag>` | Albums + diaporama automatique |
 | **Vidéos** | `/videos`, `/videos/tag/<tag>` | Menus albums + lecteur |
 

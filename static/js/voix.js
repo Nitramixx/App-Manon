@@ -5,6 +5,8 @@
  * - Un seul son à la fois : une nouvelle phrase coupe la précédente.
  * - La phrase d'entrée passe avant l'audio de la page (histoire, musique…),
  *   qui démarre juste après.
+ * - Quand la musique de fond joue (son.js), seules restent les consignes et ce que
+ *   Manon demande ; la musique baisse le temps de la phrase.
  * Aucune erreur n'est montrée à l'écran.
  */
 (function () {
@@ -36,6 +38,13 @@
     [/^\/games\/voiture\//, "consigne_voiture"],
     [/^\/games\/chat\//, "consigne_chat"]
   ];
+
+  // Phrases dites même quand la musique de fond joue : Manon ne lit pas les consignes.
+  var MALGRE_MUSIQUE = /^(consigne_.*|fleches|attention)$/;
+
+  function musiqueJoue() {
+    return !!window.ManonSon && window.ManonSon.silence();
+  }
 
   var catalogue = { phrases: {}, prenoms: {} };
   var ready = fetch("/api/voix", { cache: "no-store" })
@@ -110,6 +119,7 @@
     var myToken = token;
     return new Promise(function (resolve) {
       var done = false;
+      var remonter = window.ManonSon ? window.ManonSon.voix() : function () {};
       var entry = {
         token: myToken,
         audio: null,
@@ -118,6 +128,7 @@
           if (done) return;
           done = true;
           clearTimeout(safety);
+          remonter();
           if (current === entry) current = null;
           resolve();
         }
@@ -144,8 +155,9 @@
     });
   }
 
-  function say(id, fallbackText) {
+  function say(id, fallbackText, demandee) {
     return ready.then(function () {
+      if (!demandee && musiqueJoue() && !MALGRE_MUSIQUE.test(id)) return;
       var line = catalogue.phrases[id] || null;
       if (!line) line = { url: null, text: fallbackText || "" };
       return playLine(line);
@@ -161,7 +173,7 @@
     return ready.then(function () {
       var entry = prenom ? catalogue.prenoms[prenom] : null;
       if (entry && entry.url) return playLine(entry);
-      return say(fallbackId || "coucou");
+      return say(fallbackId || "coucou", "", true);
     });
   }
 
@@ -248,7 +260,7 @@
         tile.addEventListener("pointerenter", function (event) {
           if (event.pointerType === "touch") return;
           clearTimeout(hover);
-          hover = setTimeout(function () { sayText(spoken); }, 220);
+          hover = setTimeout(function () { if (!musiqueJoue()) sayText(spoken); }, 220);
         });
         tile.addEventListener("pointerleave", function () { clearTimeout(hover); });
         tile.addEventListener("click", function (event) {
@@ -285,7 +297,7 @@
   window.ManonVoix = {
     ready: ready,
     entree: entreeFinie,
-    say: say,
+    say: function (id, fallbackText) { return say(id, fallbackText); },
     sayText: sayText,
     sayPrenom: sayPrenom,
     play: playLine,

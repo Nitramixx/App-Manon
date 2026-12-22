@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"/>
+  <script src="/static/js/son.js"></script>
   <script src="/static/js/voix.js"></script>
   <link rel="stylesheet" href="/static/css/maison.css"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
@@ -224,6 +225,7 @@
   }
 
   function beep(freq) {
+    if (window.ManonSon && ManonSon.silence()) return;
     try {
       const ctx = window.__a || (window.__a = new (window.AudioContext || window.webkitAudioContext)());
       const o = ctx.createOscillator();

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+{# data-musique : « pause » si la page a son propre son (voir static/js/son.js) #}
+<html lang="fr" data-musique="{% block musique %}{% endblock %}">
 <head>
     <meta charset="UTF-8">
+    <script src="{{ url_for('static', filename='js/son.js', v=asset_v('js/son.js')) }}"></script>
     <script src="{{ url_for('static', filename='js/voix.js', v=asset_v('js/voix.js')) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/maison.css', v=asset_v('css/maison.css')) }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

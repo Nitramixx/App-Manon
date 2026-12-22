@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-musique="pause">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="{{ url_for('static', filename='js/son.js', v=(asset_v('js/son.js') if asset_v is defined else 1)) }}"></script>
     <title>{% block title %}Administration{% endblock %} — Manon</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css', v=(asset_v('css/admin.css') if asset_v is defined else 1)) }}">
     {% block head %}{% endblock %}

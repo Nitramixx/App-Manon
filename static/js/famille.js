@@ -121,6 +121,7 @@
     var it = devant[(Math.random() * devant.length) | 0];
     montrer(it, "Coucou Manon !");
     var v = voix();
+    if (window.ManonSon && ManonSon.silence()) return; // spontané : la musique passe avant
     if (v && v.play && it.p.coucou) v.play({ url: it.p.coucou, text: "Coucou Manon !" });
   }
 

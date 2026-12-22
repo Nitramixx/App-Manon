@@ -89,7 +89,7 @@
             <div class="validation-zone">
                 {% if current_task.audio %}
                     <button type="button" class="btn-big-validate btn-audio" onclick="document.getElementById('task-audio').play()">🔊</button>
-                    <audio id="task-audio" src="{{ url_for('static', filename='uploads/edt/' + current_task.audio) }}" style="display:none;"></audio>
+                    <audio id="task-audio" data-son="voix" src="{{ url_for('static', filename='uploads/edt/' + current_task.audio) }}" style="display:none;"></audio>
                 {% else %}
                     <div style="width: 100px;"></div>
                 {% endif %}

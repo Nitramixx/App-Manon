@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session, send_from_directory
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, send_from_directory, make_response
 from werkzeug.utils import secure_filename
 import json
 import os
@@ -85,7 +85,21 @@ def clean_filename(filename):
 
 @app.route('/')
 def index():
-    """Trois portes (Jeux, École, Regarder) et le bandeau du calendrier."""
+    """Trois portes (Jeux, École, Regarder) et le bandeau du calendrier.
+
+    Ouverte directement dans Chrome, l'adresse rend d'abord le cadre, qui garde la
+    musique et affiche l'accueil dans son iframe (static/js/cadre.js).
+    """
+    if request.headers.get('Sec-Fetch-Dest') == 'document':
+        reponse = make_response(render_template('cadre.html'))
+    else:
+        reponse = make_response(_accueil())
+    # Même adresse, deux pages : Chrome ne doit pas resservir l'une pour l'autre.
+    reponse.headers['Vary'] = 'Sec-Fetch-Dest'
+    reponse.headers['Cache-Control'] = 'no-store'
+    return reponse
+
+def _accueil():
     data = load_data()
     now = datetime.datetime.now()
     try:
@@ -209,13 +223,38 @@ def serve_game(filename):
 
 # --- SECTION MUSIQUE (NOUVEAU SYSTÈME) ---
 
+def _playlist(data, tag_name):
+    return [m for m in data.get('music', []) if tag_name in m['tags']]
+
+@app.route('/api/musique/suivante')
+def api_musique_suivante():
+    """Titre suivant pour la musique de fond : la suite de la playlist, puis au hasard."""
+    data = load_data()
+    titre = request.args.get('titre', '')
+    tag = request.args.get('tag', '')
+    index = request.args.get('index', -1, type=int) + 1
+    playlist = _playlist(data, tag) if tag else []
+    if 0 < index < len(playlist):
+        track = playlist[index]
+    else:
+        tag, index = '', None
+        musiques = data.get('music', [])
+        choix = [m for m in musiques if m['title'] != titre] or musiques
+        if not choix:
+            return jsonify({'ok': False}), 404
+        track = random.choice(choix)
+    return jsonify({'titre': track['title'], 'tag': tag, 'index': index,
+                    'src': url_for('static', filename='music/' + track['title'])})
+
 @app.route('/music')
 def music_random():
     data = load_data()
     music_data = data.get('music', [])
     if not music_data: return "Pas de musique", 404
     
-    track = random.choice(music_data)
+    # `titre` : retour sur le clip dont la musique continuait dans l'appli.
+    titre = request.args.get('titre')
+    track = next((m for m in music_data if m['title'] == titre), None) or random.choice(music_data)
     cover = track.get('cover') if track.get('cover') else 'default_music.png'
     
     # UTILISATION DE LA NOUVELLE LOGIQUE THÈMES
@@ -230,12 +269,11 @@ def music_random():
 @app.route('/music/playlist/<tag_name>')
 def music_playlist(tag_name):
     data = load_data()
-    music_data = data.get('music', [])
     
     # UTILISATION DE LA NOUVELLE LOGIQUE THÈMES
     themes = get_themes_for_category(data, 'music')
     
-    playlist = [m for m in music_data if tag_name in m['tags']]
+    playlist = _playlist(data, tag_name)
     if not playlist: return "Playlist vide", 404
 
     current_index = request.args.get('index', 0, type=int)

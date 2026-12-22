@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"/>
+  <script src="/static/js/son.js"></script>
   <script src="/static/js/voix.js"></script>
   <link rel="stylesheet" href="/static/css/maison.css"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
@@ -970,6 +971,7 @@
   
 
     function playBump() {
+      if (window.ManonSon && ManonSon.silence()) return;
       var now = Date.now();
       if (now - (playBump.last || 0) < 450) return;
       playBump.last = now;
@@ -986,6 +988,7 @@
       if (pad) pad.classList.remove('hint');
     }
     function playCoin() {
+      if (window.ManonSon && ManonSon.silence()) return;
       try {
         var actx = window.__audioCtx || (window.__audioCtx = new (window.AudioContext||window.webkitAudioContext)());
         var o = actx.createOscillator(); var g = actx.createGain();

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeux de Manon</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cadre.css', v=asset_v('css/cadre.css')) }}">
+</head>
+<body>
+    {# L'appli vit dans l'iframe ; ce cadre ne se recharge jamais, donc la musique ne se coupe pas. #}
+    <iframe id="appli" data-src="{{ url_for('index') }}" title="Jeux de Manon" allow="autoplay; fullscreen; microphone"></iframe>
+    <audio id="musique" preload="metadata"></audio>
+    <button type="button" id="musique-bouton" hidden>
+        <span class="note" aria-hidden="true">🎵</span>
+        <span class="pastille" aria-hidden="true">
+            <svg class="signe-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+            <svg class="signe-lecture" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>
+        </span>
+    </button>
+    <script src="{{ url_for('static', filename='js/cadre.js', v=asset_v('js/cadre.js')) }}"></script>
+</body>
+</html>
