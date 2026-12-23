@@ -178,8 +178,12 @@ def test_lettres_dans_l_ordre_et_bulle(cloud):
     assert premiere["envoi"]["date"] == 1000 and lettre["id"] == premiere["envoi"]["id"]
     page = client.get(lettre["url"]).data.decode("utf-8")
     assert 'id="courrier-coeur"' in page and "courrier-suite" in page
-    for photo in courrier.recues(storage.load_db()):
-        client.post("/api/courrier/{}/vu".format(photo["envoi"]["id"]))
+    assert 'href="/famille"' in page                                  # retour vers les visages
+    # Ouverte une fois : la bulle annonce la suivante, jamais la même.
+    seconde = client.get("/api/courrier").get_json()["lettre"]
+    assert seconde["id"] != lettre["id"]
+    assert "courrier-suite" not in client.get(seconde["url"]).data.decode("utf-8")
+    assert "courrier-suite" not in client.get(lettre["url"]).data.decode("utf-8")
     assert client.get("/api/courrier").get_json()["lettre"] is None
 
 
@@ -299,10 +303,9 @@ def test_un_vocal_arrive_s_ecoute_et_se_reecoute(cloud, tmp_path):
     client = _client()
     lettre = client.get("/api/courrier").get_json()["lettre"]
     assert lettre["genre"] == "vocal" and lettre["voix"]["text"] == "Mamie t'a envoyé un message !"
+    assert client.get("/api/famille").get_json()[0]["message"] is None      # pas encore écouté
     page = client.get(lettre["url"]).data.decode("utf-8")
     assert "courrier-vocal" in page and "/" + vocal["path"] in page
-    assert client.get("/api/famille").get_json()[0]["message"] is None      # pas encore écouté
-    client.post("/api/courrier/{}/vu".format(_id(1)))
     client.post("/api/courrier/{}/coeur".format(_id(1)))
     assert client.get("/api/famille").get_json()[0]["message"]["url"] == "/" + vocal["path"]
     courrier.relever()
@@ -421,3 +424,19 @@ def test_une_photo_de_profil_suffit_pour_etre_dans_ma_famille(cloud):
     courrier.relever()
     assert [v["nom"] for v in visages(storage.load_db())] == ["Léo", "Mamie"]
     assert cloud.etats[_id(4)]["illisible"] and cloud.etats[_id(4)]["ligne"] == "visage"
+
+
+def test_martin_lit_pendant_la_preparation_sans_rien_gacher(cloud, monkeypatch):
+    import blueprints.courrier as pages
+
+    cloud.envoyer(_id(1), _jpeg())
+    courrier.relever()
+    client = _client()
+    monkeypatch.setattr(pages, "en_preparation", lambda: True)
+    url = client.get("/api/courrier").get_json()["lettre"]["url"]
+    assert client.get(url).status_code == 200
+    assert client.get("/api/courrier").get_json()["lettre"] is None    # lue une fois : plus de bulle
+    courrier.relever()
+    assert "vu" not in cloud.etats[_id(1)]                             # le proche n'est pas trompé
+    monkeypatch.setattr(pages, "en_preparation", lambda: False)
+    assert client.get("/api/courrier").get_json()["lettre"]["url"] == url   # Manon la découvre

@@ -21,7 +21,7 @@
     </button>
     <audio id="courrier-media" src="{{ src }}" preload="auto"></audio>
     {% else %}
-    <img class="courrier-photo" id="courrier-photo" src="{{ src }}" alt="Photo de {{ nom }}">
+    <img class="courrier-photo" src="{{ src }}" alt="Photo de {{ nom }}">
     {% endif %}
     <div class="courrier-gestes">
         {% if genre != 'vocal' %}<span class="courrier-visage" aria-hidden="true">{{ visage_rond() }}</span>{% endif %}
@@ -33,6 +33,9 @@
             <svg viewBox="0 0 46 34" aria-hidden="true"><path d="M4 17h37M28 4l13 13-13 13"/></svg>
         </a>
         {% endif %}
+        <a class="courrier-famille" href="{{ url_for('famille.famille') }}" data-log-id="courrier-famille" aria-label="Ma famille">
+            {% for i in range(3) %}<span>{% if famille[i] %}<img src="{{ famille[i] }}" alt="">{% endif %}</span>{% endfor %}
+        </a>
     </div>
 </div>
 <script src="{{ url_for('static', filename='js/courrier_lettre.js', v=asset_v('js/courrier_lettre.js')) }}"></script>

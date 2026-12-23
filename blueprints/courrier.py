@@ -6,6 +6,7 @@ from blueprints.famille import proches as visages
 from blueprints.personnes import _photo_src
 from services import courrier
 from services.audio_catalog import active_slug, resolve_audio
+from services.devoilement import en_preparation
 from services.personnes import _key, prenoms_distincts
 from services.storage import load_db
 from services.voix_famille import ffmpeg_exe
@@ -26,6 +27,10 @@ def _visage(db, nom):
     return next((v["photo"] for v in visages(db) if _key(v["nom"]) == _key(nom)), "")
 
 
+def _a_ouvrir(db):
+    return courrier.non_vues(db, avec_essais=en_preparation())
+
+
 # ---------- Manon ----------
 
 @courrier_bp.route("/api/courrier")
@@ -35,7 +40,7 @@ def api_courrier():
         db = load_db()
     except (OSError, ValueError):
         db = {}
-    lettres = courrier.non_vues(db)
+    lettres = _a_ouvrir(db)
     lettre = None
     if lettres:
         nom = lettres[0]["envoi"]["de"]
@@ -54,12 +59,17 @@ def api_courrier():
 
 @courrier_bp.route("/courrier/<envoi_id>")
 def ouvrir(envoi_id):
-    db = load_db()
-    lettre = courrier.trouver(db, envoi_id)
+    # Ouverte, donc lue : même si la vidéo ne démarre pas, la bulle ne revient pas.
+    # Pendant la préparation, c'est Martin qui lit : Manon aura quand même tout à découvrir.
+    if en_preparation():
+        lettre = courrier.noter_essai(envoi_id)
+    else:
+        lettre = courrier.marquer(envoi_id, "vu")
     if not lettre:
         return redirect(url_for("index"))
+    db = load_db()
     nom = lettre["envoi"]["de"]
-    suivante = next((p for p in courrier.non_vues(db) if p is not lettre), None)
+    suivante = next(iter(_a_ouvrir(db)), None)
     return render_template(
         "courrier.html",
         lettre=lettre,
@@ -68,6 +78,7 @@ def ouvrir(envoi_id):
         nom=nom,
         visage=_visage(db, nom),
         suivante=suivante,
+        famille=[v["photo"] for v in visages(db) if v["photo"]][:3],
         voix_coeur=_phrase(db, courrier.voix_id("coeur", nom), courrier.phrase_coeur(nom)),
     )
 

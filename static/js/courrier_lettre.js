@@ -1,35 +1,24 @@
 /* Ce qu'un proche a envoyé, ouvert en grand : photo, vidéo ou message vocal.
- * - Photo affichée, vidéo ou vocal lancé : « vu », et la personne le voit sur son téléphone.
+ * - Ouvrir la page suffit pour « vu » (blueprints/courrier.py) : la personne le voit sur son téléphone.
  * - Vidéo et vocal partent seuls. Un appui les met en pause, un autre les relance.
  * - Le cœur part au premier appui. Les appuis suivants refont l'animation : jamais
  *   d'erreur, rien à annuler.
  */
 (function () {
   var page = document.getElementById("courrier");
-  var photo = document.getElementById("courrier-photo");
   var media = document.getElementById("courrier-media");
   var jouer = document.getElementById("courrier-jouer");
   var coeur = document.getElementById("courrier-coeur");
   if (!page || !coeur) return;
-  var base = "/api/courrier/" + page.getAttribute("data-id") + "/";
+  var adresse = "/api/courrier/" + page.getAttribute("data-id") + "/coeur";
   var voix = JSON.parse(page.getAttribute("data-voix"));
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  function noter(quoi) {
-    fetch(base + quoi, { method: "POST", keepalive: true }).catch(function () {});
-  }
-
-  if (photo) {
-    if (photo.complete && photo.naturalWidth) noter("vu");
-    else photo.addEventListener("load", function () { noter("vu"); });
-  }
 
   if (media) {
     var lancer = function () {
       if (window.ManonVoix) window.ManonVoix.stop();
       media.play().catch(function () {});   // refusé : le triangle reste, Manon le touche
     };
-    media.addEventListener("playing", function () { noter("vu"); }, { once: true });
     media.addEventListener("playing", function () { jouer.classList.add("joue"); });
     ["pause", "ended"].forEach(function (nom) {
       media.addEventListener(nom, function () { jouer.classList.remove("joue"); });
@@ -57,7 +46,7 @@
   }
 
   coeur.addEventListener("click", function () {
-    if (!coeur.classList.contains("donne")) noter("coeur");
+    if (!coeur.classList.contains("donne")) fetch(adresse, { method: "POST", keepalive: true }).catch(function () {});
     coeur.classList.add("donne");
     envolee();
     // Pendant une vidéo ou un vocal, le cœur s'envole sans couvrir la voix du proche.

@@ -15,6 +15,7 @@ Dans database.json :
     courrier.vocaux     [{path, duree, date, envoi}], avec genre « vocal »
     courrier.proches    [{pid, nom, jeton}] ; le jeton fait le lien personnel
     courrier.visages    {clé du prénom: {nom, path, id, pid}}, la photo de profil choisie par chacun
+    courrier.essais     [id] ouverts par Martin pendant la préparation (services/devoilement.py)
     courrier.a_publier  True tant que Cloudflare n'a pas la dernière liste des proches
     courrier.sortie     {id: {pid, recu, vu, coeur, retire, ligne}} pas encore transmis
 
@@ -306,9 +307,13 @@ def dernier_vocal(db, nom):
     return max(vocaux, key=lambda v: v["envoi"].get("date") or 0, default=None)
 
 
-def non_vues(db):
-    """De la plus ancienne à la plus récente : Manon ouvre son courrier dans l'ordre."""
-    lettres = [p for p in recues(db) if not p["envoi"].get("vu")]
+def non_vues(db, avec_essais=False):
+    """De la plus ancienne à la plus récente : Manon ouvre son courrier dans l'ordre.
+
+    `avec_essais` : sans celles que Martin a déjà ouvertes en préparant la mise à jour.
+    """
+    essais = (db.get("courrier") or {}).get("essais") or [] if avec_essais else []
+    lettres = [p for p in recues(db) if not p["envoi"].get("vu") and p["envoi"].get("id") not in essais]
     return sorted(lettres, key=lambda p: p["envoi"].get("date") or 0)
 
 
@@ -329,6 +334,20 @@ def marquer(envoi_id, quoi):
     update_db(mutate)
     relever_bientot()
     return trouvee.get("lettre")
+
+
+def noter_essai(envoi_id):
+    """Martin a ouvert cette lettre en préparant : ni « vu » pour Manon, ni pour le proche."""
+    trouvee = {}
+
+    def mutate(db):
+        trouvee["lettre"] = trouver(db, envoi_id)
+        essais = _courrier(db).setdefault("essais", [])
+        if trouvee["lettre"] and envoi_id not in essais:
+            essais.append(envoi_id)
+
+    update_db(mutate)
+    return trouvee["lettre"]
 
 
 def retirer_lettre(envoi_id):

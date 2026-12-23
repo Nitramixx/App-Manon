@@ -65,6 +65,14 @@
       .catch(function () {});
   }
 
+  // Retour en arrière : Chrome remontre la page telle quelle, avec la bulle d'un message déjà lu.
+  window.addEventListener("pageshow", function (ev) {
+    if (!ev.persisted) return;
+    if (bulle) bulle.remove();
+    bulle = montree = null;
+    regarder();
+  });
+
   regarder();
   setInterval(regarder, REGARDER_MS);
 })();
