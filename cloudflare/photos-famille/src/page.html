@@ -91,6 +91,20 @@
   .envoyees small { color: var(--doux); font-size: 1rem; }
   .aimee { background: #ffe4ec !important; }
   .aimee strong { color: var(--rose-fort); font-size: 1.2rem; }
+  .profils { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 16px; background: var(--fond); }
+  .profils button {
+    min-height: 48px; padding: 8px 18px; border: 0; border-radius: 24px; background: var(--blanc); color: var(--rose-fort);
+    box-shadow: inset 0 0 0 2px var(--rose); font-size: 1.1rem;
+  }
+  .profils [aria-current] { background: var(--rose-fort); color: var(--blanc); box-shadow: none; }
+  .champ {
+    display: block; width: 100%; min-height: 56px; margin-top: 14px; padding: 10px 16px; border: 2px solid var(--rose);
+    border-radius: 16px; background: var(--blanc); color: var(--encre); font: inherit;
+  }
+  .connus { list-style: none; margin: 14px 0 0; padding: 0; }
+  dialog .connus li { align-items: center; justify-content: space-between; padding: 4px 4px 4px 16px; margin-top: 8px; font-weight: 700; }
+  dialog .connus li::before { content: none; }
+  .connus .lien { margin: 0; }
   .pied { margin-top: 36px; text-align: center; }
   dialog {
     width: min(420px, calc(100% - 32px)); max-height: calc(100% - 24px); padding: 18px 18px 8px; overflow: auto;
@@ -112,6 +126,7 @@
 </head>
 <body>
 <header><h1 id="bonjour">Pour Manon</h1></header>
+<nav class="profils" id="profils" aria-label="Qui envoie ?" hidden></nav>
 <main>
   <section id="envoi">
     <ul class="choix" id="choix" hidden></ul>
@@ -138,10 +153,21 @@
   </section>
 
   <div class="pied">
+    <button type="button" class="lien" id="autre">Quelqu'un d'autre utilise ce téléphone ?</button>
     <button type="button" class="lien" id="garder">Garder cette page sur mon téléphone</button>
     <p class="aide">Ce lien est personnel : ce que tu envoies ici arrive chez Manon avec ton prénom.</p>
   </div>
 </main>
+
+<dialog id="ajout" aria-labelledby="ajout-titre">
+  <h2 id="ajout-titre" tabindex="-1" autofocus>Ajouter une personne</h2>
+  <p class="aide">Chacun a son lien, pour que Manon sache qui lui écrit. Demande le sien à la famille de Manon, puis colle-le ici.</p>
+  <input type="url" class="champ" id="ajout-lien" aria-label="Le lien de cette personne" placeholder="Colle son lien ici" autocomplete="off">
+  <p class="message" id="ajout-message" role="status"></p>
+  <button type="button" class="envoyer" id="ajout-ok">Ajouter</button>
+  <ul class="connus" id="connus"></ul>
+  <button type="button" class="second" id="ajout-fermer">Fermer</button>
+</dialog>
 
 <dialog id="accueil" aria-labelledby="accueil-titre">
   <img src="/icone.png" alt="">
@@ -161,10 +187,6 @@
   var VOCAL_MAX = 5 * 60, PHRASE_MAX = 10;   // secondes
   var base = location.pathname.replace(/\/+$/, "");
   var $ = function (id) { return document.getElementById(id); };
-  var lien = document.createElement("link");
-  lien.rel = "manifest"; lien.href = base + "/manifeste";
-  document.head.appendChild(lien);
-
   var choix = [];            // [{ fichier, genre, url, id }]
   var decalage = 0;          // horloge du serveur - horloge du téléphone
   var enCours = 0;           // envois en route
@@ -578,6 +600,120 @@
     montrerPhrase(prochaine());
   }
 
+  /* La mémoire du téléphone ; absente en navigation privée. */
+  function retenir(cle, valeur) {
+    try {
+      if (valeur !== undefined) localStorage.setItem(cle, valeur);
+      return localStorage.getItem(cle) || "";
+    } catch (e) { return ""; }
+  }
+
+  function occupe() {
+    return !!(choix.length || enCours || enregistre || document.querySelector(".vocal audio"));
+  }
+
+  /* ---- Plusieurs personnes sur le même téléphone ---- */
+  var moi = base.split("/").pop();
+  var profils = [];             // [{ jeton, nom }], dans l'ordre où leurs liens ont été ouverts
+  try { profils = JSON.parse(retenir("manon_profils")) || []; } catch (e) {}
+  var manifeste = document.createElement("link");
+  manifeste.rel = "manifest";
+
+  function autres() { return profils.filter(function (p) { return p.jeton !== moi; }); }
+
+  function garderProfils() {
+    retenir("manon_profils", JSON.stringify(profils));
+    dessinerProfils();
+  }
+
+  /* Un nouveau lien pour le même prénom remplace l'ancien. */
+  function ajouterProfil(jeton, nom) {
+    var place = profils.findIndex(function (p) { return p.jeton === jeton || p.nom === nom; });
+    if (place < 0) profils.push({ jeton: jeton, nom: nom });
+    else profils[place] = { jeton: jeton, nom: nom };
+    garderProfils();
+  }
+
+  function oublierProfil(jeton) {
+    profils = profils.filter(function (p) { return p.jeton !== jeton; });
+    garderProfils();
+  }
+
+  function dessinerProfils() {
+    var barre = $("profils"), liste = $("connus");
+    barre.textContent = liste.textContent = "";
+    barre.hidden = !autres().length;
+    profils.forEach(function (p) {
+      var b = bouton("", p.nom, function () { if (p.jeton !== moi) changerDeProfil(p); });
+      if (p.jeton === moi) b.setAttribute("aria-current", "true");
+      barre.appendChild(b);
+    });
+    var plus = bouton("", "+", ouvrirAjout);
+    plus.setAttribute("aria-label", "Ajouter une personne");
+    barre.appendChild(plus);
+    autres().forEach(function (p) {
+      var li = ligneTexte("li", "", p.nom), retirer = bouton("lien", "Retirer", function () { oublierProfil(p.jeton); });
+      retirer.setAttribute("aria-label", "Retirer " + p.nom + " de ce téléphone");
+      li.appendChild(retirer);
+      liste.appendChild(li);
+    });
+    var adresse = base + "/manifeste" + (autres().length ? "?avec=" + autres().map(function (p) { return p.jeton; }).join(",") : "");
+    if (manifeste.getAttribute("href") !== adresse) { manifeste.href = adresse; document.head.appendChild(manifeste); }
+  }
+
+  /* Le nom derrière un lien, "" s'il ne marche plus, null sans réseau. */
+  async function nomDuLien(jeton) {
+    try {
+      var res = await fetch("/p/" + jeton + "/etat", { cache: "no-store" });
+      if (res.status === 404) return "";
+      return res.ok ? (await res.json()).nom : null;
+    } catch (e) { return null; }
+  }
+
+  async function changerDeProfil(p) {
+    if (occupe()) { dire("Termine d'abord ton envoi ou ton enregistrement, puis change de personne."); $("message").scrollIntoView({ block: "center" }); return; }
+    var nom = await nomDuLien(p.jeton);
+    if (nom === null) { dire("Pas de connexion. Réessaie dans un instant."); return; }
+    if (!nom) { oublierProfil(p.jeton); dire("Le lien de " + p.nom + " ne marche plus. Demandes-en un nouveau."); return; }
+    if (occupe()) return;       // un envoi a commencé entre-temps
+    location.replace("/p/" + p.jeton);
+  }
+
+  function ouvrirAjout() {
+    $("ajout-message").textContent = $("ajout-lien").value = "";
+    ouvrirBoite($("ajout"));
+  }
+
+  $("ajout-ok").addEventListener("click", async function () {
+    var trouve = /\/p\/([A-Za-z0-9_-]{20,64})/.exec($("ajout-lien").value), mot = $("ajout-message");
+    if (!trouve) { mot.textContent = "Ce n'est pas un lien pour Manon. Copie-le en entier, puis réessaie."; return; }
+    if (trouve[1] === moi) { mot.textContent = "C'est déjà ton lien. Il faut celui de l'autre personne."; return; }
+    this.disabled = true;
+    var nom = await nomDuLien(trouve[1]);
+    this.disabled = false;
+    if (nom === null) { mot.textContent = "Pas de connexion. Réessaie dans un instant."; return; }
+    if (!nom) { mot.textContent = "Ce lien ne marche plus. Demandes-en un nouveau."; return; }
+    ajouterProfil(trouve[1], nom);
+    $("ajout-lien").value = "";
+    mot.textContent = nom + " est sur ce téléphone. Touche son prénom, tout en haut, pour envoyer à sa place.";
+  });
+  $("ajout-fermer").addEventListener("click", function () { fermerBoite($("ajout")); });
+  $("autre").addEventListener("click", ouvrirAjout);
+
+  /* Ouvert depuis l'icône : les profils connus au moment où elle a été posée. Une seule fois, pour respecter « Retirer ». */
+  async function reprendreProfils() {
+    var avec = new URLSearchParams(location.search).get("avec") || "";
+    if (!avec || retenir("manon_avec") === avec) return;
+    var complet = true;
+    for (var jeton of avec.split(",")) {
+      if (!/^[A-Za-z0-9_-]{20,64}$/.test(jeton) || profils.some(function (p) { return p.jeton === jeton; })) continue;
+      var nom = await nomDuLien(jeton);
+      if (nom) ajouterProfil(jeton, nom);
+      else if (nom === null) complet = false;
+    }
+    if (complet) retenir("manon_avec", avec);
+  }
+
   /* ---- Garder la page sur l'écran d'accueil ---- */
   var PARTAGER = "@partager";   // remplacé par le dessin du bouton Partager
   var agent = navigator.userAgent;
@@ -587,12 +723,7 @@
   var dejaPropose = false;
 
   /* « Ne plus me demander », ou le jour où on l'a proposé : une fois par jour au plus. */
-  function memoire(valeur) {
-    try {
-      if (valeur) localStorage.setItem("manon_accueil", valeur);
-      return localStorage.getItem("manon_accueil") || "";
-    } catch (e) { return ""; }
-  }
+  function memoire(valeur) { return retenir("manon_accueil", valeur); }
 
   function dejaInstallee() {
     return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
@@ -655,13 +786,13 @@
     $("accueil-tard").textContent = propose ? "Plus tard" : "Fermer";
     $("accueil-jamais").hidden = !propose;
     dessinerAccueil();
-    if (boite.showModal) boite.showModal(); else boite.setAttribute("open", "");
+    ouvrirBoite(boite);
   }
 
-  function fermerAccueil() {
-    var boite = $("accueil");
-    if (boite.close) boite.close(); else boite.removeAttribute("open");
-  }
+  function fermerAccueil() { fermerBoite($("accueil")); }
+
+  function ouvrirBoite(boite) { if (boite.showModal) boite.showModal(); else boite.setAttribute("open", ""); }
+  function fermerBoite(boite) { if (boite.close) boite.close(); else boite.removeAttribute("open"); }
 
   /* Seulement sur un téléphone, et jamais par-dessus un envoi ou un enregistrement. */
   function proposerAccueil() {
@@ -669,7 +800,7 @@
     if (dejaPropose || !(iphone || android) || dejaInstallee() || vu === "jamais" || vu === jour) return;
     dejaPropose = true;
     setTimeout(function () {
-      if (choix.length || enCours || enregistre || document.querySelector(".vocal audio")) return;
+      if (occupe() || $("ajout").open) return;
       memoire(jour);
       ouvrirAccueil(true);
     }, 1500);
@@ -734,7 +865,7 @@
       var data = await res.json();
       decalage = data.maintenant - Date.now();
       $("bonjour").textContent = "Bonjour " + data.nom + " !";
-      prenom = data.nom;
+      if (prenom !== data.nom) { prenom = data.nom; ajouterProfil(moi, prenom); reprendreProfils(); }
       prises = data.prises || {};
       dessinerPhrases();
       proposerAccueil();

@@ -212,3 +212,14 @@ test("la page reçoit la liste des phrases", async () => {
   assert.ok(html.includes("Coucou Manon !") && !html.includes("__PHRASES__") && !html.includes("__NONCE__"));
   assert.ok(html.includes("Ne plus me demander") && !/<(button|a)[^>]* on\w+=/.test(html));   // la CSP refuse les onclick
 });
+
+test("l'icône de l'écran d'accueil retient les autres profils", async () => {
+  const lireManifeste = async (suite) => (await appel("GET", `/p/${JETON}/manifeste${suite}`)).json();
+  const seul = await lireManifeste("");
+  assert.equal(seul.start_url, `/p/${JETON}`);
+  const deux = await lireManifeste(`?avec=${AUTRE},../pc,`);
+  assert.equal(deux.start_url, `/p/${JETON}?avec=${AUTRE}`);
+  assert.equal(deux.id, seul.id);          // la même icône, pas une deuxième
+  assert.equal(deux.scope, "/p/");         // changer de profil reste dans l'app
+  assert.equal((await appel("GET", `/p/${JETON}?avec=${AUTRE}`)).status, 200);
+});
