@@ -29,6 +29,7 @@ const GENRES = { image: "photo", audio: "vocal", video: "video" };
 export const MINIATURE_MAX = 200 * 1024;
 export const ENVOIS_PAR_JOUR = 200;
 const ENVOIS_AFFICHES = 40;
+const PROFILS_MAX = 12;
 const HORIZON = 9e12;
 const JOUR = 24 * 3600 * 1000;
 const ETATS = ["recu", "vu", "coeur", "illisible"];
@@ -243,13 +244,17 @@ async function montrerMiniature(boite, proche, id) {
   });
 }
 
-function manifeste(jeton) {
+/* `avec` : les autres profils de ce téléphone. L'icône de l'écran d'accueil d'un iPhone a sa
+ * propre mémoire ; elle les retrouve dans son adresse de départ. */
+function manifeste(jeton, url) {
+  const avec = (url.searchParams.get("avec") || "").split(",").filter((j) => RE_JETON.test(j)).slice(0, PROFILS_MAX);
   return new Response(
     JSON.stringify({
       name: "Pour Manon",
       short_name: "Manon",
-      start_url: `/p/${jeton}`,
-      scope: `/p/${jeton}`,
+      id: `/p/${jeton}`,
+      start_url: `/p/${jeton}` + (avec.length ? `?avec=${avec.join(",")}` : ""),
+      scope: "/p/",
       display: "standalone",
       background_color: "#fdf2f8",
       theme_color: "#fbc4cb",
@@ -272,7 +277,7 @@ async function coteProche(request, boite, morceaux, { page, groupes, phrases }) 
   }
   if (!quoi && lecture) return pageHtml(page, groupes);
   if (quoi === "etat" && lecture) return etat(boite, proche);
-  if (quoi === "manifeste" && lecture) return manifeste(jeton);
+  if (quoi === "manifeste" && lecture) return manifeste(jeton, new URL(request.url));
   if (id && RE_ID.test(id)) {
     if (quoi === "envois" && request.method === "PUT") return recevoirFichier(boite, proche, id, request, phrases);
     if (quoi === "videos" && request.method === "POST" && !suite) return commencerVideo(boite, proche, id, request);

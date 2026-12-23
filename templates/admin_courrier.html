@@ -59,7 +59,7 @@
     <datalist id="idees">{% for nom in idees %}<option value="{{ nom }}">{% endfor %}</datalist>
     <button type="submit" class="btn primary">Créer son lien</button>
 </form>
-<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne. Avec son lien, elle peut aussi prêter sa voix à l'app, une phrase à la fois. À réécouter dans <a href="{{ url_for('personnes.admin_personnes') }}">Personnes</a>.</p>
+<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne. Avec son lien, elle peut aussi prêter sa voix à l'app, une phrase à la fois. Un enfant sans téléphone a aussi son lien : envoie-le à son parent, qui choisira en haut de la page qui écrit à Manon. À réécouter dans <a href="{{ url_for('personnes.admin_personnes') }}">Personnes</a>.</p>
 
 <h2>Reçus ({{ lettres|length }})</h2>
 <div class="courrier-recues">
