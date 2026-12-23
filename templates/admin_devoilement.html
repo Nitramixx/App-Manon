@@ -1,0 +1,90 @@
+{% extends 'admin_base.html' %}
+{% block title %}Dévoiler la mise à jour{% endblock %}
+{% block heading %}Dévoiler la mise à jour{% endblock %}
+{% block content %}
+
+{% if copie.en_cours %}
+<div class="panel">
+    <h2>Copie en cours…</h2>
+    <p id="avance">{{ copie.faits }} fichiers sur {{ copie.total or '…' }}</p>
+    <p class="muted">Laisse cette page ouverte. Manon peut continuer à jouer.</p>
+</div>
+
+{% elif phase == 'a_preparer' %}
+{% if copie.erreur %}<p class="flash error">La copie s'est arrêtée : {{ copie.erreur }} Tu peux recommencer, elle reprendra où elle en était.</p>{% endif %}
+<p>Ce dossier contient la nouvelle version, encore vide. Indique le dossier de l'app que Manon utilise aujourd'hui : ses photos, sa musique, ses niveaux et ses réglages seront copiés ici.</p>
+<form method="post" action="{{ url_for('devoilement.preparer') }}" class="admin-form panel">
+    <label>Dossier de l'app actuelle de Manon
+        <input type="text" name="dossier" value="{{ candidats[0] if candidats else '' }}" list="dossiers" placeholder="C:\…\App-Manon" required>
+        <datalist id="dossiers">{% for d in candidats %}<option value="{{ d }}">{% endfor %}</datalist>
+    </label>
+    <button type="submit" class="btn primary">Copier ses données et préparer</button>
+</form>
+<form method="post" action="{{ url_for('devoilement.sans_ancienne') }}">
+    <p class="muted">Pas d'ancienne version sur ce PC ? <button type="submit" class="btn">Commencer avec une app vide</button></p>
+</form>
+
+{% elif phase == 'preparation' %}
+{% if souci %}<p class="flash error">Le bouton ne marcherait pas : {{ souci }}</p>
+{% else %}<p class="flash ok">Tout est prêt. Manon utilise toujours l'ancienne version, dans <code>{{ etat.ancien }}</code>.</p>{% endif %}
+<div class="panel">
+    <h2>En attendant</h2>
+    <ul>
+        <li>Ce que tu ajoutes ou modifies dans cet Admin reste caché jusqu'au bouton.</li>
+        <li>Tes essais dans les jeux ne changent ni ses niveaux, ni ses records, ni son journal.</li>
+        <li>Les envois des proches arrivent ici sans s'annoncer à Manon. Ouvrir un envoi ne le marque pas comme vu.</li>
+        <li>Pour lui ajouter quelque chose, fais-le ici, pas dans l'ancienne version.</li>
+    </ul>
+</div>
+<form method="post" action="{{ url_for('devoilement.maintenant') }}" class="admin-form panel">
+    <h2>Le jour J</h2>
+    <p>Au prochain lancement, Manon aura la nouvelle version, avec ses derniers niveaux, ses records et son calendrier.</p>
+    <label class="check"><input type="checkbox" name="sur" required> <span>Oui, montrer la nouvelle version à Manon</span></label>
+    <button type="submit" class="btn primary"{% if souci %} disabled{% endif %}>🎁 Mettre à jour l'app de Manon</button>
+</form>
+
+{% elif phase == 'devoile' %}
+{% if etat.erreur %}<p class="flash error">{{ etat.erreur }}</p>{% endif %}
+<p class="flash ok">La nouvelle version est dévoilée.</p>
+{% if not etat.ouvert_le %}
+<div class="panel">
+    <h2>Pour la voir</h2>
+    <ol>
+        <li>Ferme cette fenêtre.</li>
+        <li>Si l'app de Manon est ouverte, ferme-la aussi.</li>
+        <li>Lance l'app de Manon comme d'habitude : c'est la nouvelle version qui s'ouvre.</li>
+    </ol>
+</div>
+{% endif %}
+<p>Garde l'ancien dossier, <code>{{ etat.ancien }}</code> : le lanceur de Manon s'y trouve toujours.</p>
+<form method="post" action="{{ url_for('devoilement.annuler') }}" class="panel">
+    <h2>Un problème ?</h2>
+    <p>Manon peut retrouver l'ancienne version. Rien n'est effacé ici, et tu pourras dévoiler à nouveau.</p>
+    <button type="submit" class="btn danger">Revenir à l'ancienne version</button>
+</form>
+
+{% else %}
+<p>Il n'y a rien à dévoiler sur ce PC : l'app fonctionne normalement.</p>
+<div class="panel">
+    <h2>Préparer une surprise sur le PC de Manon</h2>
+    <p>Installe la nouvelle version dans un dossier neuf, à côté de celui qu'elle utilise, puis lance-la avec <code>Lancer-Manon-Martin.bat</code>. Cette page te guidera. Ne mets pas à jour son dossier actuel : elle verrait les nouveautés tout de suite.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if copie.en_cours %}
+<script>
+(function suivre() {
+    fetch('{{ url_for('devoilement.copie') }}', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (c) {
+            if (!c.en_cours) { location.reload(); return; }
+            document.getElementById('avance').textContent = c.faits + ' fichiers sur ' + (c.total || '…');
+            setTimeout(suivre, 1000);
+        })
+        .catch(function () { setTimeout(suivre, 2000); });
+})();
+</script>
+{% endif %}
+{% endblock %}

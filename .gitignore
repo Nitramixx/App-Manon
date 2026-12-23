@@ -38,3 +38,6 @@ static/audio/courrier/
 node_modules/
 .wrangler/
 .dev.vars
+
+# État de la préparation avant un dévoilement (propre à chaque PC)
+devoilement/

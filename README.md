@@ -128,6 +128,17 @@ Chaque proche a un lien personnel (Admin → Courrier des proches) et envoie pho
 
 Une route qui fait `load_data()` puis `save_data()` doit porter `@exclusif` (`services/storage.py`), sinon elle peut effacer une photo qui arrive au même moment.
 
+### Installer en cachette, puis dévoiler
+
+Pour préparer une nouvelle version sur le PC de Manon sans qu'elle voie de changement. Ne pas faire `git pull` dans le dossier qu'elle utilise : son lanceur recharge le code tout seul.
+
+1. À côté de son dossier : `git clone https://github.com/Nitramixx/App-Manon.git App-Manon-Noel`.
+2. Lancer `Lancer-Manon-Martin.bat` dans ce nouveau dossier. Il s'ouvre sur le port 5001, celui de Manon reste sur 5000. La page Admin → Dévoiler la mise à jour copie ses données (photos, voix, réglages) ; musiques et vidéos sont liées, sans reprendre de place.
+3. Préparer ce qu'on veut dans l'Admin. Les essais dans les jeux ne sont pas enregistrés (`ROUTES_DE_MANON` dans `blueprints/devoilement.py`), le rapport ne part pas, et les envois des proches arrivent sans s'annoncer. Un `git pull` dans ce dossier est sans risque.
+4. Le jour J, appuyer sur « Mettre à jour l'app de Manon ». Les lanceurs de l'ancien dossier ouvrent alors la nouvelle version. À son premier démarrage, elle reprend ce que Manon a fait entre-temps dans l'ancienne (niveaux, records, calendrier, journal) ; ce que Martin a préparé n'est pas écrasé.
+
+Le même écran permet de revenir à l'ancienne version. Si la nouvelle ne démarre pas, l'ancien lanceur ouvre l'ancienne. Garder l'ancien dossier : le lanceur de Manon s'y trouve. L'état est dans `devoilement/` (hors git), le code dans `services/devoilement.py`.
+
 ### Rapport hebdomadaire par e-mail
 
 Au démarrage (dans un thread, sans retarder le lancement), si le dernier envoi date de plus de 7 jours, l’app envoie à Martin un résumé de la semaine : temps par activité (estimé à partir des clics, session coupée après 5 min sans clic), jours d’utilisation, activités préférées, niveaux (palier Écriture, Compter, Puzzle, record Ballons) et signaux de blocage. Aucune pièce jointe, aucun appel à une IA. Aperçu et bouton « Envoyer le rapport maintenant » dans `/admin/rapport`. Les échecs sont notés dans `logs/rapport.log` et l’envoi est retenté au démarrage suivant.

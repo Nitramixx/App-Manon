@@ -1,0 +1,2 @@
+# Windows lit mal les .bat sans CRLF (etiquettes introuvables).
+*.bat text eol=crlf

@@ -6,7 +6,7 @@ import re
 import media_manager
 from services import parcours, puzzle_niveau
 from services.personnes import personnes_de
-from services.storage import atomic_write_json, exclusif, update_db
+from services.storage import atomic_write_json, essai, exclusif, update_db
 import unicodedata
 import random
 import datetime
@@ -1056,6 +1056,8 @@ def save_data(data):
     Prend le dictionnaire Python 'data' et l'écrase dans le fichier database.json
     pour sauvegarder les changements définitivement.
     """
+    if essai():
+        return
     atomic_write_json(os.path.join(BASE_DIR, 'database.json'), data)
 
     
@@ -2072,13 +2074,19 @@ from blueprints.famille import famille_bp
 app.register_blueprint(famille_bp)
 from blueprints.courrier import courrier_bp
 app.register_blueprint(courrier_bp)
+from blueprints.devoilement import devoilement_bp
+app.register_blueprint(devoilement_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
     # Rapport hebdomadaire : une seule fois (pas dans le processus de surveillance du rechargement).
+    from services import devoilement
+    devoilement.initialiser()
     if not dev or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
-        from services.rapport import envoyer_si_du_en_arriere_plan
-        envoyer_si_du_en_arriere_plan()
+        devoilement.reprendre()
+        if not devoilement.en_preparation():
+            from services.rapport import envoyer_si_du_en_arriere_plan
+            envoyer_si_du_en_arriere_plan()
         from services.courrier import relever_en_arriere_plan
         relever_en_arriere_plan()
-    app.run(host='127.0.0.1', port=5000, debug=dev, use_reloader=dev)
+    app.run(host='127.0.0.1', port=devoilement.port(), debug=dev, use_reloader=dev)

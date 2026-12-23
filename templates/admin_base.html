@@ -17,6 +17,9 @@
     </header>
 
     <main class="admin-main">
+        {% if preparation is defined and preparation and request.endpoint != 'devoilement.page' %}
+        <p class="flash">🎁 Version en préparation : Manon ne la voit pas, et tes essais dans les jeux ne comptent pas. <a href="{{ url_for('devoilement.page') }}">Dévoiler…</a></p>
+        {% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
                 <p class="flash {{ category }}">{{ message }}</p>

@@ -58,6 +58,7 @@ Ne pas appliquer le remplacement de `Shell` sur le compte de développement Mart
 ## Branches / déploiement
 
 - Travail agents : respecter la branche courante du repo ; la prod soeur tire en général **`main`**.
+- Nouveautés à cacher jusqu'à une date : ne pas faire `git pull` dans le dossier que Manon utilise. Installer à côté et passer par Admin → « Dévoiler la mise à jour » (README, « Installer en cachette, puis dévoiler »). Pendant la préparation, l'app tourne sur 5001.
 - Après merge sur `main`, sur le PC soeur : `git checkout main` && `git pull`, puis vérifier que les deux lanceurs sont bien présents et que le démarrage / `Shell` pointe vers **Soeur**.
 
 ## Pièges déjà rencontrés (ne pas reproduire)
