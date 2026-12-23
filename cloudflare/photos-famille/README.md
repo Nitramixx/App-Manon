@@ -46,6 +46,7 @@ Un envoi est donné au premier PC qui le demande, et la liste des liens vit dans
 ## Bon à savoir
 
 - Un lien est personnel : qui l'a peut envoyer au nom de cette personne. « Changer le lien » ou « Couper » dans l'admin l'arrête au passage suivant du PC.
+- Sur un téléphone, la page propose de s'ajouter à l'écran d'accueil, une fois par jour au plus, jusqu'à « Ne plus me demander ». Le mode d'emploi reste accessible en bas de page.
 - Voix de l'app : les phrases à enregistrer viennent de `data/phrases_famille.json`, à la racine du dépôt. Si cette liste change, relancer `deploy`. Une phrase refaite remplace l'ancienne ; 10 secondes et 3 Mo au plus par phrase.
 - Par envoi : 40 Mo pour une photo, 20 Mo et 5 minutes pour un vocal enregistré sur la page, 500 Mo pour une vidéo. Par jour et par personne : 200 envois, dont 10 vidéos.
 - Les photos et vocaux d'origine restent dans R2 après l'arrivée. Une vidéo y est effacée une fois chez Manon, pour rester dans les 10 Go gratuits : **la seule copie est alors celle du PC**, en 1920 px au plus.
