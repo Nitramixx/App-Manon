@@ -79,14 +79,30 @@
         document.getElementById('p2-score').classList.toggle('active', player === 2);
     }
 
+    function personnesDe(cardElement) {
+        try { return JSON.parse(cardElement.dataset.personnes || '[]'); } catch (e) { return []; }
+    }
+
     // Voix à chaque carte retournée : le prénom s'il n'y a qu'une personne
     // sur la photo et que sa voix existe, sinon « Coucou ! ».
+    let cartesDites = 0;
+    let carteDite = Promise.resolve();
     function direCarte(cardElement) {
         if (!window.ManonVoix) return;
-        let personnes = [];
-        try { personnes = JSON.parse(cardElement.dataset.personnes || '[]'); } catch (e) {}
-        if (personnes.length === 1) ManonVoix.sayPrenom(personnes[0], 'coucou');
-        else ManonVoix.say('coucou');
+        cartesDites += 1;
+        const personnes = personnesDe(cardElement);
+        carteDite = personnes.length === 1
+            ? ManonVoix.sayPrenom(personnes[0], 'coucou')
+            : ManonVoix.sayParmi(personnes, 'coucou');
+    }
+
+    // « Tu m'as trouvé ! », par la personne de la photo. À la dernière paire, place au bravo.
+    function direTrouve(cardElement) {
+        const personnes = personnesDe(cardElement), tour = cartesDites;
+        if (!window.ManonVoix || personnes.length !== 1) return;
+        carteDite.then(() => {
+            if (tour === cartesDites && totalPairsFound < totalPairsToFind) ManonVoix.sayPersonne(personnes[0], 'trouve');
+        });
     }
 
     window.addEventListener('pagehide', function () {
@@ -125,6 +141,7 @@
         let isMatch = firstCard.dataset.id === secondCard.dataset.id;
 
         if (isMatch) {
+            direTrouve(firstCard);
             disableCards();
             updateScore();
         } else {
@@ -168,7 +185,7 @@
                 document.getElementById('win-message').style.display = 'flex';
                 gagne = true;
                 if (window.ManonLog) ManonLog.event('partie', { jeu: 'memory', resultat: 'fini', joueurs: numPlayers });
-                if (window.ManonVoix) ManonVoix.say('bravo').then(() => ManonVoix.say('choix_jeu'));
+                if (window.ManonVoix) ManonVoix.feliciter().then(() => ManonVoix.say('choix_jeu'));
             }, 1500); // le temps de voir la dernière paire
         }
         

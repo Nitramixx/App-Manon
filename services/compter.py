@@ -62,14 +62,17 @@ def compter_phrases():
         ("repete", "Répète après moi."),
         ("fini", "C'est fini ? Touche-moi !"),
         ("touche", "Touche une assiette !"),
+        ("recompte", "On recompte !"),
         ("bravo", "Bravo Manon !"),
     ))
     return rows
 
 
-def _clips(slug):
+def _clips(slug, voix=None):
+    """`voix` : {phrase: url} d'un proche qui a enregistré toute la série."""
+    voix = voix or {}
     found = {
-        key: {"text": text, "url": resolve_audio("compter/" + key, slug)}
+        key: {"text": text, "url": voix.get(key) or resolve_audio("compter/" + key, slug)}
         for key, text in compter_phrases()
     }
     # Son pas encore généré : on prend le plus proche dans la même voix,
@@ -176,6 +179,7 @@ def _trial(kind, number, clips, rng):
             "bravo": clips["bravo"],
             "fini": clips["fini"],
             "touche": clips["touche"],
+            "recompte": clips["recompte"],
             "intro": clips[{
                 "regarde": "regarde",
                 "repete": "repete",
@@ -191,12 +195,12 @@ def _trial(kind, number, clips, rng):
     return trial
 
 
-def plan_session(state, theme, slug, rng=None):
+def plan_session(state, theme, slug, rng=None, voix=None):
     rng = rng or random.Random()
     state = normalize(state)
     if theme not in ALIMENTS:
         theme = THEMES[0]["id"]
-    clips = _clips(slug)
+    clips = _clips(slug, voix)
     knower = state["knower"]
     ceiling = knower >= COMPTER_MAX
     target = _connu(state, rng) if ceiling else target_number(knower)

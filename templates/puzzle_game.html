@@ -148,7 +148,7 @@
         if (window.ManonLog) ManonLog.event('partie', { jeu: 'puzzle', resultat: 'fini', niveau: GRID });
         winEl.style.display = 'flex';
         // Elle regarde d'abord son image finie, puis les deux choix arrivent.
-        const bravo = window.ManonVoix ? ManonVoix.say('bravo') : Promise.resolve();
+        const bravo = window.ManonVoix ? ManonVoix.feliciter() : Promise.resolve();
         Promise.all([bravo, new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () {
             document.getElementById('puzzle-choix').hidden = false;
             winEl.classList.add('puzzle-win-choix');

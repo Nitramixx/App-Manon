@@ -1,14 +1,16 @@
 /* La boîte aux lettres de Manon.
  *
  * Un proche ouvre son lien (/p/<jeton>), envoie des photos, des vidéos, des messages
- * vocaux, ou prête sa voix à l'app (« Coucou Manon ! »). Le PC de Manon vient les chercher (/pc/..., avec la clé PC_CLE) et renvoie « arrivée »,
- * « vue » et « cœur », que le proche voit sur sa page.
+ * vocaux, ou prête sa voix à l'app (« Coucou Manon ! »). Le PC de Manon vient les
+ * chercher (/pc/..., avec la clé PC_CLE) et renvoie « arrivée », « vue » et « cœur »,
+ * que le proche voit sur sa page.
  *
  * Tout tient dans un seul espace R2 (BOITE) :
  *   config/proches.json        [{ pid, nom, empreinte }], envoyé par le PC
  *   envois/<pid>/<id>          le fichier d'origine (une vidéo est effacée une fois arrivée)
  *   miniatures/<pid>/<id>      la petite image montrée au proche
  *   fiches/<pid>/<id>          vide ; le genre et l'état sont dans ses métadonnées
+ *   prises/<pid>/<phrase>      vide ; la dernière prise d'une phrase prêtée, { id, etat }
  *   attente/<id>               vide ; présent tant que le PC n'a pas pris l'envoi
  *   debuts/<pid>/<id>          vide ; une vidéo commencée, pour en limiter le nombre
  *
@@ -22,8 +24,7 @@ export const TAILLES = { photo: 40 * MO, vocal: 20 * MO, video: 500 * MO };
 /* Cloudflare refuse plus de 100 Mo d'un coup : une vidéo part en morceaux. */
 export const MORCEAU = 16 * MO;
 export const VIDEOS_PAR_JOUR = 10;
-/* Les phrases que l'app sait déjà faire dire à un proche (services/voix_famille.py). */
-const LIGNES = ["prenom", "coucou"];
+const PRISE_MAX = 3 * MO;
 const GENRES = { image: "photo", audio: "vocal", video: "video" };
 export const MINIATURE_MAX = 200 * 1024;
 export const ENVOIS_PAR_JOUR = 200;
@@ -78,9 +79,13 @@ async function trouverProche(boite, jeton) {
 
 /* ---------- Côté proche ---------- */
 
-function pageHtml(page) {
+function pageHtml(page, groupes) {
   const nonce = enHexa(crypto.getRandomValues(new Uint8Array(16)));
-  return new Response(page.replaceAll("__NONCE__", nonce), {
+  // Fonctions : un « $ » dans une phrase ne doit pas être lu comme un motif.
+  const html = page
+    .replace("__PHRASES__", () => JSON.stringify(groupes).replaceAll("<", "\\u003c"))
+    .replaceAll("__NONCE__", nonce);
+  return new Response(html, {
     headers: {
       ...SECURITE,
       "Content-Type": "text/html; charset=utf-8",
@@ -103,8 +108,11 @@ async function etat(boite, proche) {
     const meta = objet.customMetadata || {};
     const atteint = ["illisible", "coeur", "vu", "recu"].find((nom) => meta[nom]) || "envoye";
     return { id, date: dateDe(id), etat: atteint, genre: meta.genre || "photo", ligne: meta.ligne };
-  });
-  return json({ nom: proche.nom, maintenant: Date.now(), envois });
+  }).filter((envoi) => !envoi.ligne);      // premières prises, d'avant « prises/ »
+  const racine = `prises/${proche.pid}/`;
+  const dites = await boite.list({ prefix: racine, include: ["customMetadata"] });
+  const prises = Object.fromEntries(dites.objects.map((o) => [o.key.slice(racine.length), o.customMetadata.etat]));
+  return json({ nom: proche.nom, maintenant: Date.now(), envois, prises });
 }
 
 async function tropDEnvois(boite, prefixe, maximum) {
@@ -137,25 +145,44 @@ async function mettreEnAttente(boite, proche, id, fiche, meta) {
 
 const TROP = "Beaucoup d'envois aujourd'hui ! La suite pourra partir demain.";
 
-async function recevoirFichier(boite, proche, id, request) {
+/* Une phrase prêtée à l'app. La nouvelle prise remplace la précédente, arrivée ou non. */
+async function recevoirPrise(boite, proche, id, phrase, type, request) {
+  const { taille, refus } = tailleAnnoncee(request, PRISE_MAX);
+  if (refus) return refus;
+  const cle = `prises/${proche.pid}/${phrase}`;
+  const avant = await boite.head(cle);
+  if (avant && avant.customMetadata.id === id && avant.customMetadata.etat !== "envoye") return json({ ok: true });
+  await boite.put(`envois/${proche.pid}/${id}`, request.body, { httpMetadata: { contentType: type } });
+  await boite.put(cle, "", { customMetadata: { id, etat: "envoye" } });
+  if (avant && avant.customMetadata.id !== id) {
+    const vieux = avant.customMetadata.id;
+    await boite.delete([`attente/${vieux}`, `envois/${proche.pid}/${vieux}`]);
+  }
+  await mettreEnAttente(boite, proche, id, null, { genre: "vocal", ligne: phrase, type, taille: String(taille) });
+  return json({ ok: true }, 201);
+}
+
+async function recevoirFichier(boite, proche, id, request, phrases) {
   if (!dateValide(id)) return erreur(400, "Date d'envoi invalide.");
   const type = typeSimple(request.headers.get("Content-Type"));
   const genre = genreDe(type);
   if (genre !== "photo" && genre !== "vocal") return erreur(415, "Ce fichier n'est ni une photo ni un vocal.");
-  const ligne = request.headers.get("X-Ligne");
-  if (ligne && (genre !== "vocal" || !LIGNES.includes(ligne))) return erreur(400, "Phrase inconnue.");
+  const phrase = request.headers.get("X-Ligne");
+  if (phrase) {
+    if (genre !== "vocal" || !phrases.has(phrase)) return erreur(400, "Phrase inconnue.");
+    return recevoirPrise(boite, proche, id, phrase, type, request);
+  }
   const { taille, refus } = tailleAnnoncee(request, TAILLES[genre]);
   if (refus) return refus;
 
   const cleFiche = `fiches/${proche.pid}/${id}`;
   const deja = await boite.head(cleFiche);
-  const classement = ligne ? { genre, ligne } : { genre };
   if (!deja) {
     if (await tropDEnvois(boite, `fiches/${proche.pid}/`, ENVOIS_PAR_JOUR)) return erreur(429, TROP);
     await boite.put(`envois/${proche.pid}/${id}`, request.body, { httpMetadata: { contentType: type } });
-    await boite.put(cleFiche, "", { customMetadata: classement });
+    await boite.put(cleFiche, "", { customMetadata: { genre } });
   }
-  await mettreEnAttente(boite, proche, id, deja, { ...classement, type, taille: String(taille) });
+  await mettreEnAttente(boite, proche, id, deja, { genre, type, taille: String(taille) });
   return json({ ok: true }, 201);
 }
 
@@ -232,7 +259,7 @@ function manifeste(jeton) {
   );
 }
 
-async function coteProche(request, boite, morceaux, page) {
+async function coteProche(request, boite, morceaux, { page, groupes, phrases }) {
   const [jeton, quoi, id, suite] = morceaux;
   const proche = await trouverProche(boite, jeton || "");
   const lecture = request.method === "GET";
@@ -243,11 +270,11 @@ async function coteProche(request, boite, morceaux, page) {
       headers: { ...SECURITE, "Content-Type": "text/plain; charset=utf-8" },
     });
   }
-  if (!quoi && lecture) return pageHtml(page);
+  if (!quoi && lecture) return pageHtml(page, groupes);
   if (quoi === "etat" && lecture) return etat(boite, proche);
   if (quoi === "manifeste" && lecture) return manifeste(jeton);
   if (id && RE_ID.test(id)) {
-    if (quoi === "envois" && request.method === "PUT") return recevoirFichier(boite, proche, id, request);
+    if (quoi === "envois" && request.method === "PUT") return recevoirFichier(boite, proche, id, request, phrases);
     if (quoi === "videos" && request.method === "POST" && !suite) return commencerVideo(boite, proche, id, request);
     if (quoi === "videos" && request.method === "POST" && suite === "fin") return terminerVideo(boite, proche, id, request);
     if (quoi === "videos" && request.method === "PUT") return recevoirMorceau(boite, proche, id, Number(suite), request);
@@ -273,11 +300,26 @@ async function attente(boite) {
   return json({ envois });
 }
 
-async function noterEtats(boite, request) {
+/* L'état d'une phrase prêtée, sauf si une prise plus récente l'a déjà remplacée. */
+async function noterPrise(boite, { id, pid, ligne, illisible, retire }) {
+  const cle = `prises/${pid}/${ligne}`;
+  const prise = await boite.head(cle);
+  if (prise && prise.customMetadata.id === id) {
+    if (retire) await boite.delete(cle);
+    else await boite.put(cle, "", { customMetadata: { id, etat: illisible ? "illisible" : "recu" } });
+  }
+  await boite.delete(retire ? [`attente/${id}`, `envois/${pid}/${id}`] : `attente/${id}`);
+}
+
+async function noterEtats(boite, request, phrases) {
   const lignes = await request.json();
   if (!Array.isArray(lignes) || lignes.length > 10) return erreur(400, "10 états au plus par appel.");
   if (!lignes.every((l) => l && RE_ID.test(l.id) && RE_PID.test(l.pid))) return erreur(400, "État invalide.");
   for (const ligne of lignes) {
+    if (phrases.has(ligne.ligne)) {
+      await noterPrise(boite, ligne);
+      continue;
+    }
     const cle = `fiches/${ligne.pid}/${ligne.id}`;
     if (ligne.retire) {
       await boite.delete([
@@ -318,14 +360,14 @@ async function noterProches(boite, request) {
   return json({ ok: true });
 }
 
-async function cotePc(request, env, morceaux) {
+async function cotePc(request, env, morceaux, phrases) {
   const recu = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
   if (!env.PC_CLE || env.PC_CLE.length < 32) return erreur(503, "PC_CLE manque sur Cloudflare.");
   if (!recu || !(await memeSecret(recu[1], env.PC_CLE))) return erreur(401, "Clé refusée.");
   const boite = env.BOITE;
   const [quoi, pid, id] = morceaux;
   if (quoi === "attente" && request.method === "GET") return attente(boite);
-  if (quoi === "etats" && request.method === "POST") return noterEtats(boite, request);
+  if (quoi === "etats" && request.method === "POST") return noterEtats(boite, request, phrases);
   if (quoi === "proches" && request.method === "PUT") return noterProches(boite, request);
   if (quoi === "envois" && request.method === "GET" && RE_PID.test(pid || "") && RE_ID.test(id || "")) {
     const objet = await boite.get(`envois/${pid}/${id}`);
@@ -337,13 +379,15 @@ async function cotePc(request, env, morceaux) {
   return erreur(404, "Adresse inconnue.");
 }
 
-export function creer({ page, icone }) {
+/* `groupes` : data/phrases_famille.json, la liste partagée avec l'app. */
+export function creer({ page, icone, groupes }) {
+  const phrases = new Set(groupes.flatMap((g) => g.phrases.map((p) => p.id)));
   return {
     async fetch(request, env) {
       const [zone, ...morceaux] = new URL(request.url).pathname.split("/").filter(Boolean);
       try {
-        if (zone === "p") return await coteProche(request, env.BOITE, morceaux, page);
-        if (zone === "pc") return await cotePc(request, env, morceaux);
+        if (zone === "p") return await coteProche(request, env.BOITE, morceaux, { page, groupes, phrases });
+        if (zone === "pc") return await cotePc(request, env, morceaux, phrases);
         if (zone === "icone.png") {
           return new Response(icone, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=604800" } });
         }

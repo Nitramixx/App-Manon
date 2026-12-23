@@ -60,13 +60,28 @@
   .vocal .stop::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: #ff6b8f; animation: bat 1.2s infinite; }
   @keyframes bat { 50% { opacity: .25; } }
   .lien { display: block; margin: 6px auto 0; min-height: 44px; padding: 10px; border: 0; background: none; color: var(--doux); font-size: 1rem; font-weight: 700; text-decoration: underline; text-align: center; cursor: pointer; }
-  .phrase { margin-top: 12px; padding: 16px; border-radius: 20px; background: var(--blanc); }
-  .phrase b { display: block; font-size: 1.25rem; font-weight: 900; }
-  .phrase .choisir, .phrase .envoyer, .phrase .second { min-height: 56px; font-size: 1.1rem; }
-  .phrase .choisir { background: var(--blanc); color: var(--rose-fort); box-shadow: inset 0 0 0 2px var(--rose); margin-top: 10px; }
+  .phrase { margin-top: 14px; padding: 20px 16px 16px; border-radius: 20px; background: var(--blanc); text-align: center; }
+  .phrase b { display: block; margin: 2px 0 6px; font-size: 1.6rem; line-height: 1.2; font-weight: 900; text-wrap: balance; }
+  .phrase .bon { margin: 0 0 8px; color: #1f7a4d; font-weight: 700; }
+  .etape { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 6px; font-weight: 700; }
+  .etape span { flex: none; color: var(--doux); font-variant-numeric: tabular-nums; }
+  .jauge { height: 12px; border-radius: 6px; background: var(--blanc); overflow: hidden; }
+  .jauge i { display: block; height: 100%; width: 0; background: var(--rose-fort); transition: width .3s; }
+  .groupe { margin-top: 12px; padding: 0 16px; border-radius: 20px; background: var(--blanc); }
+  .groupe summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; color: var(--encre); }
+  .groupe summary span { flex: none; color: var(--doux); font-variant-numeric: tabular-nums; }
+  .groupe button {
+    display: flex; gap: 12px; width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-top: 1px solid var(--fond);
+    background: none; color: var(--encre); font: inherit; text-align: left; cursor: pointer;
+  }
+  .groupe i { flex: none; width: 1.4em; font-style: normal; text-align: center; color: var(--doux); }
+  .groupe .faite i { color: #1f7a4d; }
+  .groupe .refaire { color: var(--rose-fort); font-weight: 700; }
+  .groupe .refaire i { color: inherit; }
   .aide { margin: 0; color: var(--doux); }
   .envoyees { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .envoyees li { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 20px; background: var(--blanc); }
+  .envoyees .voir { padding: 0; background: none; }
   .vignette {
     flex: none; width: 84px; height: 84px; border-radius: 14px; overflow: hidden; background: var(--fond);
     display: grid; place-items: center; font-size: 2rem;
@@ -101,7 +116,11 @@
 
   <section id="phrases" hidden>
     <h2>Prête ta voix à son appli</h2>
-    <p class="aide">Manon entendra ta vraie voix dans ses jeux. Un endroit calme, un ton joyeux !</p>
+    <p class="aide">Manon entendra ta vraie voix dans ses jeux. Choisis un endroit calme et un ton joyeux !</p>
+    <p class="etape"><b id="etape"></b><span id="compte"></span></p>
+    <div class="jauge"><i id="jauge"></i></div>
+    <div class="phrase" id="phrase"></div>
+    <div id="groupes"></div>
   </section>
 
   <details>
@@ -118,7 +137,7 @@
   var MO = 1024 * 1024;
   var TAILLES = { photo: 40 * MO, vocal: 20 * MO, video: 500 * MO };
   var ESSAIS = 4;
-  var VOCAL_MAX = 5 * 60, PHRASE_MAX = 8;   // secondes
+  var VOCAL_MAX = 5 * 60, PHRASE_MAX = 10;   // secondes
   var base = location.pathname.replace(/\/+$/, "");
   var $ = function (id) { return document.getElementById(id); };
   var lien = document.createElement("link");
@@ -130,6 +149,8 @@
   var enCours = 0;           // envois en route
   var enregistre = null;     // le micro ne sert qu'à un vocal à la fois
   var affiche = "";
+  var tousLesEnvois = false; // sinon les 4 derniers : « Prête ta voix » reste à portée
+  var GROUPES = __PHRASES__;   // data/phrases_famille.json
 
   function dire(texte) { $("message").textContent = texte || ""; }
 
@@ -416,13 +437,14 @@
       var c = { fichier: son, genre: "vocal", ligne: options.ligne, id: null };
       var url = URL.createObjectURL(son), lecteur = document.createElement("audio");
       lecteur.controls = true; lecteur.src = url;
-      var partir = bouton("envoyer", options.ligne ? "Garder cette prise" : "Envoyer ce message à Manon", function () {
+      var partir = bouton("envoyer", options.ligne ? "Garder" : "Envoyer ce message à Manon", function () {
         lecteur.pause();
         partir.disabled = refaire.disabled = true;
         partir.textContent = "Envoi en cours…";
         message.textContent = "";
         garderAllume(function () { return envoyerUn(c, function () {}); }).then(function () {
           URL.revokeObjectURL(url);
+          if (options.apres) { options.apres(); return; }
           repos(options.merci);
           suivre();
         }, function (err) {
@@ -438,30 +460,101 @@
     repos();
   }
 
-  function dessinerPhrases(nom) {
-    if (!$("phrases").hidden) return;
-    [["prenom", "C'est " + nom + " !", "Quand elle retourne ta photo au Memory"],
-     ["coucou", "Coucou Manon !", "Quand ton visage vient lui dire bonjour"]].forEach(function (p) {
-      var carte = document.createElement("div"), phrase = document.createElement("b"), quand = document.createElement("p");
-      carte.className = "phrase"; phrase.textContent = "« " + p[1] + " »";
-      quand.className = "aide"; quand.textContent = p[2];
-      quand.id = "phrase-" + p[0]; quand.dataset.aide = p[2];
-      carte.append(phrase, quand);
-      $("phrases").appendChild(carte);
-      vocal(carte, { ligne: p[0], bouton: "Enregistrer", merci: "Merci ! Manon l'entendra bientôt." });
-    });
-    $("phrases").hidden = false;
+  /* ---- Prêter sa voix : une phrase à la fois ---- */
+  var prenom = "";
+  var prises = {};           // { phrase: "envoye" | "recu" | "illisible" }
+  var courante = null;       // la phrase sur la carte
+  var plusTard = {};         // passées avec « Plus tard »
+  var TOUTES = [];
+  GROUPES.forEach(function (g) { g.phrases.forEach(function (p) { p.groupe = g; TOUTES.push(p); }); });
+
+  function faite(p) { return !!prises[p.id] && prises[p.id] !== "illisible"; }
+  function nombreFaites(liste) { return liste.filter(faite).length; }
+  function texteDe(p) { return p.text.replace("{prenom}", prenom); }
+  function ligneTexte(balise, classe, texte) {
+    var e = document.createElement(balise);
+    if (classe) e.className = classe;
+    e.textContent = texte;
+    return e;
   }
 
-  /* Du plus récent au plus ancien : la dernière prise compte. */
-  function noterPhrases(envois) {
-    ["prenom", "coucou"].forEach(function (ligne) {
-      var prise = envois.find(function (e) { return e.ligne === ligne; }), quand = $("phrase-" + ligne);
-      quand.textContent = !prise ? quand.dataset.aide
-        : prise.etat === "illisible" ? "On n'entend pas bien. Réessaie plus près du téléphone."
-        : prise.etat === "envoye" ? "Envoyée. Elle attend l'ordinateur de Manon"
-        : "✓ Manon entend ta voix. Tu peux la refaire.";
+  function prochaine() {
+    return TOUTES.find(function (p) { return !faite(p) && !plusTard[p.id]; }) || null;
+  }
+
+  function montrerPhrase(p, mot) {
+    var carte = $("phrase");
+    courante = p;
+    carte.textContent = "";
+    if (mot) carte.appendChild(ligneTexte("p", "bon", mot));
+    if (!p) {
+      var reste = TOUTES.length - nombreFaites(TOUTES);
+      carte.appendChild(ligneTexte("b", "", reste ? "C'est tout pour l'instant !" : "Tu as tout enregistré ❤️"));
+      carte.appendChild(ligneTexte("p", "aide", reste ? "Pour en faire d'autres, touche une phrase plus bas." : "Pour refaire une phrase, touche-la plus bas."));
+      avancement();
+      return;
+    }
+    carte.appendChild(ligneTexte("b", "", "« " + texteDe(p) + " »"));
+    if (prises[p.id] === "illisible") carte.appendChild(ligneTexte("p", "aide", "On n'entendait pas bien. Réessaie plus près du téléphone."));
+    else if (p.quand) carte.appendChild(ligneTexte("p", "aide", p.quand));
+    vocal(carte, {
+      ligne: p.id,
+      bouton: faite(p) ? "Refaire" : "Enregistrer",
+      apres: function () {
+        prises[p.id] = "envoye";
+        var liste = p.groupe.phrases, fini = nombreFaites(liste) === liste.length;
+        montrerPhrase(prochaine(), fini ? "✓ Merci ! « " + p.groupe.titre + " », c'est fait." : "✓ Gardé !");
+      }
     });
+    if (!faite(p)) {
+      var passer = bouton("lien", "Plus tard", function () {
+        if (enregistre) return;
+        plusTard[p.id] = true;
+        montrerPhrase(prochaine());
+      });
+      carte.appendChild(passer);
+    }
+    avancement();
+  }
+
+  /* La liste et la jauge. La carte ne bouge pas : quelqu'un est peut-être en train de parler. */
+  function avancement() {
+    var g = courante ? courante.groupe : null, liste = g ? g.phrases : TOUTES, n = nombreFaites(liste);
+    $("etape").textContent = g ? g.titre : "Tes phrases";
+    $("compte").textContent = n + " sur " + liste.length;
+    $("jauge").style.width = (100 * n / liste.length) + "%";
+    GROUPES.forEach(function (groupe) {
+      groupe.compte.textContent = nombreFaites(groupe.phrases) + " / " + groupe.phrases.length;
+      groupe.phrases.forEach(function (p) {
+        var ratee = prises[p.id] === "illisible";
+        p.bouton.className = ratee ? "refaire" : faite(p) ? "faite" : "";
+        p.bouton.firstChild.textContent = ratee ? "↻" : faite(p) ? "✓" : "○";
+        p.bouton.lastChild.textContent = texteDe(p) + (ratee ? " (à refaire)" : "");
+      });
+    });
+  }
+
+  function dessinerPhrases() {
+    if (!$("phrases").hidden) { avancement(); return; }
+    GROUPES.forEach(function (g) {
+      var bloc = document.createElement("details"), titre = document.createElement("summary");
+      bloc.className = "groupe";
+      g.compte = document.createElement("span");
+      titre.append(ligneTexte("b", "", g.titre), g.compte);
+      bloc.append(titre, ligneTexte("p", "aide", g.aide.replace("{total}", g.phrases.length)));
+      g.phrases.forEach(function (p) {
+        p.bouton = bouton("", "", function () {
+          if (enregistre) return;
+          montrerPhrase(p);
+          $("phrases").scrollIntoView({ behavior: "smooth" });
+        });
+        p.bouton.append(document.createElement("i"), document.createElement("span"));
+        bloc.appendChild(p.bouton);
+      });
+      $("groupes").appendChild(bloc);
+    });
+    $("phrases").hidden = false;
+    montrerPhrase(prochaine());
   }
 
   /* ---- Suivre ---- */
@@ -480,7 +573,7 @@
   function dessinerSuivi(envois) {
     var liste = $("envoyees");
     liste.textContent = "";
-    envois.forEach(function (e) {
+    (tousLesEnvois ? envois : envois.slice(0, 4)).forEach(function (e) {
       var li = document.createElement("li"), v = document.createElement("div"), img = document.createElement("img");
       var texte = document.createElement("div"), phrase = document.createElement("strong"), date = document.createElement("small");
       if (e.etat === "coeur") li.className = "aimee";
@@ -498,6 +591,11 @@
       liste.appendChild(li);
     });
     $("suivi").hidden = !envois.length;
+    if (tousLesEnvois || envois.length <= 4) return;
+    var voir = document.createElement("li");
+    voir.className = "voir";
+    voir.appendChild(bouton("lien", "Voir les " + envois.length + " envois", function () { tousLesEnvois = true; dessinerSuivi(envois); }));
+    liste.appendChild(voir);
   }
 
   async function suivre() {
@@ -507,10 +605,11 @@
       var data = await res.json();
       decalage = data.maintenant - Date.now();
       $("bonjour").textContent = "Bonjour " + data.nom + " !";
-      dessinerPhrases(data.nom);
-      noterPhrases(data.envois);
-      var envois = data.envois.filter(function (e) { return !e.ligne; }), cle = JSON.stringify(envois);
-      if (cle !== affiche) { affiche = cle; dessinerSuivi(envois); }
+      prenom = data.nom;
+      prises = data.prises || {};
+      dessinerPhrases();
+      var cle = JSON.stringify(data.envois);
+      if (cle !== affiche) { affiche = cle; dessinerSuivi(data.envois); }
     } catch (e) { /* hors ligne : on réessaie au prochain passage */ }
   }
 

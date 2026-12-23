@@ -140,12 +140,24 @@
     box.setAttribute("aria-label", hearts + " cœurs");
   }
 
+  // « Aïe ! », « Ouille ! » par un proche, puis « Attention ! » au dernier cœur.
+  let cris = 0;
+  function direTouche() {
+    const v = window.ManonVoix;
+    if (!v) return;
+    const dernier = hearts === 1;
+    const musique = window.ManonSon && ManonSon.silence();
+    const voix = musique ? [] : ["aie", "ouille"].filter(v.aProche);
+    if (!voix.length) { v.say("attention"); return; }
+    v.say(voix[cris++ % voix.length]).then(() => { if (dernier && hearts === 1) v.say("attention"); });
+  }
+
   // Un ballon touche le plafond : un cœur part. À zéro : pas d'écran perdu, on recommence plus doucement.
   function loseHeart() {
     hearts -= 1;
     drawHearts();
     if (hearts > 0) {
-      if (window.ManonVoix) ManonVoix.say("attention");
+      direTouche();
       return;
     }
     if (window.ManonVoix) ManonVoix.say("on_recommence");
@@ -262,7 +274,10 @@
       score += 1;
       popped += 1;
       document.getElementById("score").textContent = String(score);
-      if (score % 10 === 0 && window.ManonVoix) ManonVoix.say("bravo_continue");
+      if (window.ManonVoix) {
+        if (score % 10 === 0) ManonVoix.say("bravo_continue");
+        else ManonVoix.glisser("merci");
+      }
       if (score > best) {
         best = score;
         document.getElementById("best").textContent = String(best);

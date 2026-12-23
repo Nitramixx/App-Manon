@@ -19,7 +19,7 @@
         </button>
         {% endfor %}
         {% if proche %}
-        <button type="button" class="card-link porte compter-qui" data-theme="famille" data-photo="{{ proche.id }}" data-log-id="compter-famille" aria-label="{{ proche.prenom }}">
+        <button type="button" class="card-link porte compter-qui" data-theme="famille" data-photo="{{ proche.id }}" data-prenom="{{ proche.prenom }}" data-log-id="compter-famille" aria-label="{{ proche.prenom }}">
             <div class="icon porte-image compter-portrait"><img class="compter-perso compter-photo" src="{{ proche.src }}" alt=""></div>
             <span>{{ proche.prenom|upper }}</span>
         </button>

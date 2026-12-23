@@ -1,6 +1,7 @@
 /* node --test, sans rien installer : un faux R2 en mémoire remplace Cloudflare. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import { creer, ENVOIS_PAR_JOUR, MORCEAU, TAILLES, VIDEOS_PAR_JOUR } from "../src/app.js";
 
@@ -8,7 +9,9 @@ const JETON = "a".repeat(32);
 const AUTRE = "b".repeat(32);
 const PID = "abc123def456";
 const CLE = "k".repeat(40);
-const app = creer({ page: "<script nonce=\"__NONCE__\"></script>", icone: new Uint8Array(1) });
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+const groupes = JSON.parse(lire("../../../data/phrases_famille.json"));
+const app = creer({ page: lire("../src/page.html"), icone: new Uint8Array(1), groupes });
 const empreinte = (t) => createHash("sha256").update(t).digest("hex");
 
 class FauxR2 {
@@ -176,10 +179,35 @@ test("limites des vidéos", async () => {
   assert.equal((await envoyerJson(`videos/${id(99)}`, { type: "video/mp4", taille: 5 })).status, 429);
 });
 
+const prises = async () => (await (await appel("GET", `/p/${JETON}/etat`)).json()).prises;
+const prise = (quel, phrase) => photo(quel, JETON, { "Content-Type": "audio/mp4", "X-Ligne": phrase });
+
 test("un message vocal et une phrase prêtée à l'app", async () => {
   await photo(id(1), JETON, { "Content-Type": "audio/webm;codecs=opus" });
-  await photo(id(0), JETON, { "Content-Type": "audio/mp4", "X-Ligne": "coucou" });
-  assert.equal((await photo(id(2), JETON, { "Content-Type": "audio/mp4", "X-Ligne": "autre" })).status, 400);
+  await prise(id(0), "coucou");
+  assert.equal((await prise(id(2), "autre")).status, 400);
   const { envois } = await (await pc("GET", "attente")).json();
   assert.deepEqual(envois.map((e) => [e.genre, e.ligne]), [["vocal", undefined], ["vocal", "coucou"]]);
+  assert.deepEqual(await etats(), ["envoye"]);              // la phrase n'est pas dans « Tes envois »
+  assert.deepEqual(await prises(), { coucou: "envoye" });
+});
+
+test("refaire une phrase remplace la prise d'avant", async () => {
+  const [un, deux] = [id(1), id(0)];
+  await prise(un, "bravo");
+  await prise(deux, "bravo");
+  const { envois } = await (await pc("GET", "attente")).json();
+  assert.deepEqual(envois.map((e) => e.id), [deux]);
+  assert.equal(await env.BOITE.head(`envois/${PID}/${un}`), null);
+  await pc("POST", "etats", [{ id: un, pid: PID, ligne: "bravo", illisible: true }]);   // trop tard
+  assert.deepEqual(await prises(), { bravo: "envoye" });
+  await pc("POST", "etats", [{ id: deux, pid: PID, ligne: "bravo", recu: true }]);
+  assert.deepEqual(await prises(), { bravo: "recu" });
+  await prise(deux, "bravo");                                // réponse perdue : rien ne repart
+  assert.equal((await (await pc("GET", "attente")).json()).envois.length, 0);
+});
+
+test("la page reçoit la liste des phrases", async () => {
+  const html = await (await appel("GET", `/p/${JETON}`)).text();
+  assert.ok(html.includes("Coucou Manon !") && !html.includes("__PHRASES__") && !html.includes("__NONCE__"));
 });

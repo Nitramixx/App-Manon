@@ -84,7 +84,13 @@
     });
   }
 
+  var felicite = false;   // un proche dit « Super ! » : la lettre suivante le coupe
+
   function playClip(url, fallback) {
+    if (felicite) {
+      felicite = false;
+      window.ManonVoix.stop();
+    }
     if (currentAudio) {
       try { currentAudio.pause(); } catch (e) {}
       currentAudio = null;
@@ -296,8 +302,13 @@
   }
 
   function encouragement() {
+    if (window.ManonVoix && ["bravo", "super", "reussi", "youpi", "waouh"].some(window.ManonVoix.aProche)) {
+      felicite = true;
+      window.ManonVoix.feliciter(true);
+      return;
+    }
     var ids = ["bravo", "super", "reussi"];
-    return ids[Math.floor(Math.random() * ids.length)];
+    playPhrase(ids[Math.floor(Math.random() * ids.length)]);
   }
 
   function finishWord(afterSound) {
@@ -322,7 +333,7 @@
     Promise.resolve(afterSound)
       .then(function () { return playWord(); })
       .then(function () {
-        setTimeout(function () { playPhrase(encouragement()); }, 250);
+        setTimeout(function () { encouragement(); }, 250);
       });
 
     fetch("/writing/api/resultat/" + encodeURIComponent(category), {

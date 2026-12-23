@@ -1,12 +1,14 @@
-"""Vocaux de la famille, un dossier par envoi, rangés dans l'ordre des phrases.
+"""La voix des proches : une phrase de data/phrases_famille.json par fichier.
 
-Le plus ancien fichier du dossier devient la première phrase, le suivant la
-deuxième, et ainsi de suite. La liste est celle qu'on demande d'enregistrer.
+Elles arrivent une par une depuis le lien de la personne (services/courrier.py), ou
+d'un dossier de vocaux WhatsApp : le plus ancien fichier devient alors la première
+phrase, le suivant la deuxième, et ainsi de suite.
 """
 
 import io
 import json
 import os
+import random
 import shutil
 import subprocess
 import tempfile
@@ -17,46 +19,15 @@ from config_ia import BASE_DIR
 from services.catalog import word_slug
 from services.personnes import _clean, _key, parse_prenoms
 
-# Un vocal par ligne, dans l'ordre où la famille les enregistre.
-# {prenom} est remplacé par le prénom du dossier.
-LIGNES = (
-    ("prenom", "C'est {prenom}."),
-    ("bravo", "Bravo Manon !"),
-    ("bravo_continue", "Bravo Manon, continue comme ça."),
-    ("que_veux_tu", "Que veux-tu faire aujourd'hui ?"),
-    ("lieu_compter", "Avec quoi veux-tu compter aujourd'hui ?"),
-    ("repete", "Répète après moi."),
-    ("n-1", "Un !"),
-    ("n-2", "Deux !"),
-    ("n-3", "Trois !"),
-    ("n-4", "Quatre !"),
-    ("n-5", "Cinq !"),
-    ("donne-1", "Donne-moi un !"),
-    ("donne-2", "Donne-moi deux !"),
-    ("donne-3", "Donne-moi trois !"),
-    ("donne-4", "Donne-moi quatre !"),
-    ("donne-5", "Donne-moi cinq !"),
-    ("bien-1", "C'est bien, il y en a un !"),
-    ("bien-2", "C'est bien, il y en a deux !"),
-    ("bien-3", "C'est bien, il y en a trois !"),
-    ("bien-4", "C'est bien, il y en a quatre !"),
-    ("bien-5", "C'est bien, il y en a cinq !"),
-    ("attention", "Attention, les ballons touchent le plafond. Éclate les ballons !"),
-    ("merci", "Merci."),
-    ("menu_calendrier", "Calendrier"),
-    ("menu_histoire", "Histoire"),
-    ("menu_ecriture", "Écriture"),
-    ("menu_compter", "Compter"),
-    ("menu_memory", "Memory"),
-    ("menu_musique", "Musique"),
-    ("menu_photo", "Photo"),
-    ("menu_video", "Vidéo"),
-    ("menu_jeux", "Jeux"),
-)
-
-# Phrases qu'un proche enregistre une par une depuis son lien (services/courrier.py).
-# « coucou » reste hors de LIGNES : l'ajouter décalerait l'import par ordre d'arrivée.
-LIGNES_DU_LIEN = {"prenom": "C'est {prenom}.", "coucou": "Coucou Manon !"}
+# La liste partagée avec la page des proches (cloudflare/photos-famille), dans l'ordre
+# où la famille les enregistre. {prenom} est remplacé par le prénom de la personne.
+with open(os.path.join(BASE_DIR, "data", "phrases_famille.json"), encoding="utf-8") as _handle:
+    GROUPES = json.load(_handle)
+LIGNES = tuple((phrase["id"], phrase["text"]) for groupe in GROUPES for phrase in groupe["phrases"])
+_TEXTES = dict(LIGNES)
+# Une voix ne sert dans Compter que si toute la série y est : jamais deux voix dans un comptage.
+LIGNES_COMPTER = frozenset(
+    phrase["id"] for groupe in GROUPES if groupe["id"] == "compter" for phrase in groupe["phrases"])
 
 # Coupe les blancs avant et après la voix, et met tout le monde au même volume.
 _BLANC = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1"
@@ -138,8 +109,7 @@ def prises_de(prenom):
     except ValueError:
         return []
     prises = []
-    coucou = {"id": "coucou", "text": LIGNES_DU_LIEN["coucou"]}
-    for ligne in lignes_pour(prenom) + [coucou]:
+    for ligne in lignes_pour(prenom):
         item = items.get(ligne["id"]) if isinstance(items.get(ligne["id"]), dict) else None
         url = ""
         if item and item.get("file"):
@@ -157,6 +127,31 @@ def prises_de(prenom):
             "source": item.get("source") or "",
         })
     return prises
+
+
+def voix_des_proches(connus=None):
+    """{phrase: [{"prenom", "url"}]} : qui sait dire quoi. `connus` : prénoms des photos."""
+    ecrits = {}
+    for nom in connus or []:
+        ecrits.setdefault(_key(nom), nom)
+    trouvees = {}
+    for prenom in prenoms_enregistres():
+        for prise in prises_de(prenom):
+            trouvees.setdefault(prise["id"], []).append(
+                {"prenom": ecrits.get(_key(prenom), prenom), "url": prise["url"]})
+    return trouvees
+
+
+def voix_pour_compter(prenom=None):
+    """{phrase: url} de `prenom`, ou de quelqu'un au hasard, si sa série est complète ; sinon {}."""
+    series = []
+    for nom in prenoms_enregistres():
+        if prenom and _key(nom) != _key(prenom):
+            continue
+        urls = {prise["id"]: prise["url"] for prise in prises_de(nom)}
+        if LIGNES_COMPTER <= set(urls):
+            series.append(urls)
+    return random.choice(series) if series else {}
 
 
 def compte_rendu(prenom):
@@ -375,11 +370,11 @@ def _ecrire_manifest(prenom, items, erreurs, en_trop):
 def enregistrer_prise(prenom, ligne_id, data):
     """Une phrase dite depuis le lien du proche. Les autres phrases ne bougent pas."""
     from services.conversion import FfmpegAbsent
-    if ligne_id not in LIGNES_DU_LIEN:
+    if ligne_id not in _TEXTES:
         raise PriseInutilisable("Phrase inconnue.")
     if not ffmpeg_exe():
         raise FfmpegAbsent()
-    ligne = {"id": ligne_id, "text": LIGNES_DU_LIEN[ligne_id].format(prenom=_clean(prenom))}
+    ligne = {"id": ligne_id, "text": _TEXTES[ligne_id].format(prenom=_clean(prenom))}
     try:
         audio = convertir_en_wav("prise.bin", data, FILTRE_PRISE)
         dossier, _slug = _dossier(prenom)
