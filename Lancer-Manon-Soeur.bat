@@ -36,6 +36,9 @@ python -m pip install imageio-ffmpeg >nul 2>&1
 echo [3/4] Liberation port 5000 + serveur...
 call :liberer
 timeout /t 1 /nobreak >nul
+:: Une version qui ne se charge pas se voit ici, sans attendre le serveur pour rien.
+python -c "import app" >nul 2>&1
+if errorlevel 1 goto echec
 start "Serveur_Manon" /min python app.py
 
 :: Chrome ne s'ouvre que quand l'app repond : le premier lancement apres une mise a jour est plus long.
@@ -44,7 +47,7 @@ set /a N=0
 set /a N+=1
 python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=2)" >nul 2>&1
 if not errorlevel 1 goto pret
-if %N% GEQ 40 goto echec
+if %N% GEQ 25 goto echec
 timeout /t 1 /nobreak >nul
 goto attendre
 

@@ -17,6 +17,9 @@ if not exist "%~dp0app.py" (
 set "PORT=5000"
 if not exist "%~dp0database.json" set "PORT=5001"
 if exist "%~dp0devoilement\en-preparation" set "PORT=5001"
+:: Journal et profil Chrome a part, pour pouvoir ouvrir les deux versions en meme temps.
+set "SUITE="
+if "%PORT%"=="5001" set "SUITE=_preparation"
 
 set "PY=C:\Windows\py.exe"
 set "PYV=-3"
@@ -50,7 +53,7 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":%PORT%" ^| findstr "LISTENI
 )
 timeout /t 1 /nobreak >nul
 
-set "LOG=%TEMP%\manon-serveur.log"
+set "LOG=%TEMP%\manon-serveur%SUITE%.log"
 if exist "%LOG%" del /f /q "%LOG%" >nul 2>&1
 start "Serveur_Manon" /min /D "%~dp0" cmd /c "set MANON_DEBUG=0& "%PY%" %PYV% "%~dp0app.py" 1>"%LOG%" 2>&1"
 
@@ -83,7 +86,7 @@ if not exist "%CHROME%" (
     goto cleanup
 )
 
-start "" /wait "%CHROME%" --kiosk --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-session-crashed-bubble --user-data-dir="%TEMP%\profil_manon_martin" "http://127.0.0.1:%PORT%"
+start "" /wait "%CHROME%" --kiosk --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-session-crashed-bubble --user-data-dir="%TEMP%\profil_manon_martin%SUITE%" "http://127.0.0.1:%PORT%"
 
 :cleanup
 echo Fermeture du serveur. La session Windows reste ouverte.

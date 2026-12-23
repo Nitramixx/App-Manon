@@ -348,10 +348,8 @@ def _remettre_lanceurs(ancien):
                 original = handle.read()
             if os.path.exists(chemin):
                 _ecrire_debut(chemin, original)
-    for nom, _lanceur in REDIRECTIONS.values():
-        chemin = os.path.join(ancien, nom)
-        if os.path.exists(chemin):
-            os.remove(chemin)
+    # Les noel*.bat restent : plus rien ne les appelle, et si l'app de Manon est ouverte,
+    # Windows est encore en train d'en lire un.
 
 
 def devoiler():
