@@ -6,7 +6,8 @@
 <p class="admin-actions"><a class="btn primary" href="{{ url_for('personnes.classer') }}">Classer les photos</a></p>
 
 <h2>Vocaux</h2>
-<p>Demande un vocal par ligne, dans cet ordre. Le premier dit le prénom (« C'est Mamie. »). Ensuite, choisis le dossier où tu as enregistré ces vocaux : le plus ancien devient la première ligne, le suivant la deuxième, et ainsi de suite. Un dossier qui contient un sous-dossier par personne les range tous d'un coup.</p>
+<p>Le plus simple : le lien de la personne (<a href="{{ url_for('courrier.admin_courrier') }}">Courrier des proches</a>). Elle y enregistre chaque phrase avec son bouton, et tout se range ici tout seul. L'app joue ces voix à la place de la voix habituelle ; dans Compter, seulement si les {{ total_compter }} phrases du jeu sont là.</p>
+<p>En secours, par WhatsApp : demande un vocal par ligne, dans cet ordre. Le premier dit le prénom (« C'est Mamie ! »). Ensuite, choisis le dossier où tu as enregistré ces vocaux : le plus ancien devient la première ligne, le suivant la deuxième, et ainsi de suite. Un dossier qui contient un sous-dossier par personne les range tous d'un coup.</p>
 <ol class="voix-lignes">
     {% for ligne in lignes %}
     <li>{{ ligne }}</li>

@@ -188,7 +188,7 @@
       beep(880);
       if (window.ManonLog) ManonLog.event("partie", { jeu: "tri", resultat: "fini" });
       // « Rouge ! » / « Noir ! » d'abord, puis « Bravo Manon ! ».
-      setTimeout(() => { if (window.ManonVoix) ManonVoix.say("bravo").then(() => { if (finished) ManonVoix.say("choix_jeu"); }); }, 900);
+      setTimeout(() => { if (window.ManonVoix) ManonVoix.feliciter().then(() => { if (finished) ManonVoix.say("choix_jeu"); }); }, 900);
     }
 
     function start() {

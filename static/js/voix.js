@@ -1,6 +1,7 @@
 /* La voix de l'app : accueil, nom du lieu, consignes, réussites.
  *
- * - Les fichiers viennent du catalogue de voix (/api/voix, généré depuis /admin/voix).
+ * - Une phrase enregistrée par un proche passe en premier ; à plusieurs, ils se relaient.
+ * - Sinon les fichiers viennent du catalogue de voix (/api/voix, généré depuis /admin/voix).
  * - Si un fichier manque, le navigateur lit le texte (synthèse vocale).
  * - Un seul son à la fois : une nouvelle phrase coupe la précédente.
  * - La phrase d'entrée passe avant l'audio de la page (histoire, musique…),
@@ -46,13 +47,14 @@
     return !!window.ManonSon && window.ManonSon.silence();
   }
 
-  var catalogue = { phrases: {}, prenoms: {} };
+  var catalogue = { phrases: {}, prenoms: {}, famille: {} };
   var ready = fetch("/api/voix", { cache: "no-store" })
     .then(function (res) { return res.ok ? res.json() : null; })
     .then(function (data) {
       if (data && typeof data === "object") {
         catalogue.phrases = data.phrases || {};
         catalogue.prenoms = data.prenoms || {};
+        catalogue.famille = data.famille || {};
       }
       return catalogue;
     })
@@ -156,10 +158,27 @@
     });
   }
 
-  function say(id, fallbackText, demandee) {
+  /* La phrase dite par un proche. `noms` : seulement ces personnes. */
+  var dernierProche = "";
+  function ligneProche(id, noms) {
+    var voix = (catalogue.famille[id] || []).filter(function (v) { return !noms || noms.indexOf(v.prenom) !== -1; });
+    if (!voix.length) return null;
+    var autres = voix.filter(function (v) { return v.prenom !== dernierProche; });
+    if (autres.length) voix = autres;
+    var choisie = voix[Math.floor(Math.random() * voix.length)];
+    dernierProche = choisie.prenom;
+    return { url: choisie.url, text: (catalogue.phrases[id] || {}).text || "" };
+  }
+
+  function aProche(id) {
+    return !!(catalogue.famille[id] || []).length;
+  }
+
+  /* `noms` : une carte montre Papa, Mamie ne doit pas dire « Coucou ! » à sa place. */
+  function say(id, fallbackText, demandee, noms) {
     return ready.then(function () {
       if (!demandee && musiqueJoue() && !MALGRE_MUSIQUE.test(id)) return;
-      var line = catalogue.phrases[id] || null;
+      var line = ligneProche(id, noms) || catalogue.phrases[id] || null;
       if (!line) line = { url: null, text: fallbackText || "" };
       return playLine(line);
     });
@@ -169,12 +188,33 @@
     return playLine({ url: null, text: text });
   }
 
+  /* Un petit mot sans importance : seulement par un proche, et jamais par-dessus une phrase. */
+  function glisser(id) {
+    if (!current && aProche(id)) say(id);
+  }
+
+  /* Fin d'une partie ou d'un mot : « Bravo Manon ! », ou ce que les proches ont enregistré. */
+  function feliciter(demandee) {
+    return ready.then(function () {
+      var ids = ["bravo", "super", "reussi", "youpi", "waouh"].filter(aProche);
+      return say(ids.length ? ids[Math.floor(Math.random() * ids.length)] : "bravo", "", demandee);
+    });
+  }
+
+  /* Cette personne, et personne d'autre. Rien si elle n'a pas enregistré la phrase. */
+  function sayPersonne(prenom, id) {
+    return ready.then(function () {
+      var line = ligneProche(id, [prenom]);
+      return line ? playLine(line) : undefined;
+    });
+  }
+
   /* Prénom sur une photo : son fichier s'il existe, sinon la phrase de repli. */
   function sayPrenom(prenom, fallbackId) {
     return ready.then(function () {
       var entry = prenom ? catalogue.prenoms[prenom] : null;
       if (entry && entry.url) return playLine(entry);
-      return say(fallbackId || "coucou", "", true);
+      return say(fallbackId || "coucou", "", true, [prenom]);
     });
   }
 
@@ -299,6 +339,11 @@
     ready: ready,
     entree: entreeFinie,
     say: function (id, fallbackText) { return say(id, fallbackText); },
+    sayParmi: function (noms, id) { return say(id, "", false, noms); },
+    sayPersonne: sayPersonne,
+    feliciter: feliciter,
+    glisser: glisser,
+    aProche: aProche,
     sayText: sayText,
     sayPrenom: sayPrenom,
     play: playLine,

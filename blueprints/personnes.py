@@ -5,6 +5,7 @@ from flask import Blueprint, flash, jsonify, render_template, request
 from services.personnes import _key, parse_prenoms, personnes_de, photos_with_person, prenoms_distincts
 from services.storage import load_db, update_db
 from services.voix_famille import (
+    LIGNES_COMPTER,
     compte_rendu,
     importer,
     lignes_affichees,
@@ -51,6 +52,7 @@ def admin_personnes():
         "admin_personnes.html",
         people=people,
         lignes=lignes_affichees(),
+        total_compter=len(LIGNES_COMPTER),
     )
 
 

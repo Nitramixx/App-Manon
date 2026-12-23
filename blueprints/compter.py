@@ -13,6 +13,7 @@ from services.compter import (
     proches,
 )
 from services.storage import load_db, update_db
+from services.voix_famille import voix_pour_compter
 
 compter_bp = Blueprint("compter", __name__)
 
@@ -31,7 +32,9 @@ def play():
 def seance():
     db = load_db()
     theme = request.args.get("theme") or ""
-    return jsonify(plan_session(compter_state(db), theme, active_slug(db)))
+    # Mamie a faim : c'est Mamie qui parle, ou la voix habituelle, mais pas quelqu'un d'autre.
+    voix = voix_pour_compter(request.args.get("prenom") if theme == "famille" else None)
+    return jsonify(plan_session(compter_state(db), theme, active_slug(db), voix=voix))
 
 
 @compter_bp.route("/compter/api/resultat", methods=["POST"])

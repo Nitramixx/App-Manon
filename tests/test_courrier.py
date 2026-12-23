@@ -371,9 +371,10 @@ def test_une_phrase_pretee_ne_touche_pas_aux_autres(cloud, tmp_path):
     silence = _media(tmp_path, "s.m4a", "-f", "lavfi", "-i", "anullsrc", "-t", "1")
     cloud.envoyer(_id(2), silence, type_="audio/mp4", genre="vocal", ligne="prenom")
     courrier.relever()
-    assert [p["id"] for p in voix_famille.prises_de("Mamie")] == ["prenom", "bravo", "coucou"]
-    assert voix_famille.compte_rendu("Mamie")["ranges"] == 2
+    assert [p["id"] for p in voix_famille.prises_de("Mamie")] == ["prenom", "bonjour", "coucou"]
+    assert voix_famille.compte_rendu("Mamie")["ranges"] == 3
     assert cloud.etats[_id(1)]["recu"] and cloud.etats[_id(2)]["illisible"]
+    assert cloud.etats[_id(1)]["ligne"] == "coucou" and cloud.etats[_id(2)]["ligne"] == "prenom"
     assert _client().get("/api/courrier").get_json()["lettre"] is None       # ce n'est pas une lettre
     # Un nouvel import plus court garde le reste.
     voix_famille.importer("Mamie", [{"name": "d.wav", "mtime": 1, "data": flux.getvalue()}])

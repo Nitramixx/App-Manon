@@ -294,7 +294,7 @@
       state.won = true;
       document.getElementById("bravo").classList.add("show");
       beep(880);
-      if (window.ManonVoix) ManonVoix.say("bravo").then(() => { if (state.won) ManonVoix.say("choix_jeu"); });
+      if (window.ManonVoix) ManonVoix.feliciter().then(() => { if (state.won) ManonVoix.say("choix_jeu"); });
       if (window.ManonLog) ManonLog.event("partie", { jeu: "cartes", resultat: "fini" });
     }
   }

@@ -15,12 +15,12 @@ Dans database.json :
     courrier.vocaux     [{path, duree, date, envoi}], avec genre « vocal »
     courrier.proches    [{pid, nom, jeton}] ; le jeton fait le lien personnel
     courrier.a_publier  True tant que Cloudflare n'a pas la dernière liste des proches
-    courrier.sortie     {id: {pid, recu, vu, coeur, retire}} pas encore transmis
+    courrier.sortie     {id: {pid, recu, vu, coeur, retire, ligne}} pas encore transmis
 
 L'expéditeur n'est jamais mis dans `personnes`, qui dit qui figure SUR la photo :
 sinon la photo du chien envoyée par Mamie deviendrait le visage de Mamie.
 
-Un envoi avec `ligne` (« prenom », « coucou ») n'est pas une lettre : c'est la voix du
+Un envoi avec `ligne` (« prenom », « bravo »…) n'est pas une lettre : c'est la voix du
 proche prêtée à l'app, rangée par services/voix_famille.py.
 """
 
@@ -501,7 +501,7 @@ def _prendre(envoi, nom):
             if envoi.get("ligne"):
                 with open(brut, "rb") as fichier:
                     voix_famille.enregistrer_prise(nom, envoi["ligne"], fichier.read())
-                update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], recu=True))
+                update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], recu=True, ligne=envoi["ligne"]))
             elif genre == "vocal":
                 duree = _preparer(conversion.vocal, brut, _vocaux_dir(), base + ".m4a")
                 _ranger(envoi, nom, base + ".m4a", duree=duree)
@@ -515,7 +515,8 @@ def _prendre(envoi, nom):
             if not HEIC_OK and re.search(r"hei[cf]", str(envoi.get("type"))):
                 raise RuntimeError("pillow-heif n'est pas installé : photo d'iPhone laissée en attente") from exc
             _journal("{} illisible de {} : {}".format(genre, nom, exc))
-            update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], illisible=True))
+            update_db(lambda db: _noter_sortie(
+                db, envoi["id"], envoi["pid"], illisible=True, ligne=envoi.get("ligne")))
             return False
     return True
 
@@ -564,7 +565,8 @@ def relever():
                 try:
                     # Lien coupé après l'envoi : il ne doit plus arriver.
                     if envoi["pid"] not in noms:
-                        update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], retire=True))
+                        update_db(lambda db: _noter_sortie(
+                            db, envoi["id"], envoi["pid"], retire=True, ligne=envoi.get("ligne")))
                     elif envoi["genre"] == "video":
                         videos.append(envoi)
                     elif _prendre(envoi, noms[envoi["pid"]]):

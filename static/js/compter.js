@@ -37,6 +37,7 @@
   var SANS_MICRO = 2000;      // pause pour répéter quand il n'y a pas de micro
 
   var theme = "princesse";
+  var prenom = "";            // thème « famille » : qui a faim
   var session = null;
   var index = 0;
   var trial = null;
@@ -484,9 +485,11 @@
       relancer(rappel);
     }
 
-    /* « Un, deux. Il y en a deux. Moi, j'en veux trois ! » */
+    /* « On recompte ! Un, deux. Il y en a deux. Moi, j'en veux trois ! » */
     function recompter() {
       var suite = attendre(200);
+      // Sans fichier, on compte tout de suite : pas de voix du navigateur au milieu.
+      if (trial.lines.recompte.url) suite = suite.then(function () { return phrase(trial.lines.recompte, 900); });
       donnes.forEach(function (don, rang) {
         suite = suite.then(function () {
           rejouer(don.creux, "compte");
@@ -642,7 +645,7 @@
     montrerBouche(null);
     preparer(trial.lines.intro);
     trial.lines.counts.concat(trial.lines.ya.slice(0, trial.pool)).forEach(preparer);
-    ["cest", "bien", "veut", "bravo", "fini", "touche"].forEach(function (nom) { preparer(trial.lines[nom]); });
+    ["cest", "bien", "veut", "bravo", "fini", "touche", "recompte"].forEach(function (nom) { preparer(trial.lines[nom]); });
     JEUX[trial.kind]().then(function () {
       index += 1;
       if (index >= session.trials.length) finir();
@@ -662,7 +665,8 @@
   function charger() {
     // `envoi` : la séance suivante tient compte du dernier résultat.
     return envoi.then(function () {
-      return fetch("/compter/api/seance?theme=" + encodeURIComponent(theme), { cache: "no-store" });
+      return fetch("/compter/api/seance?theme=" + encodeURIComponent(theme)
+        + "&prenom=" + encodeURIComponent(prenom), { cache: "no-store" });
     }).then(function (reponse) {
       if (!reponse.ok) throw new Error("seance");
       return reponse.json();
@@ -677,6 +681,7 @@
   function choisir(bouton) {
     if (window.ManonVoix) window.ManonVoix.stop();
     theme = bouton.getAttribute("data-theme");
+    prenom = bouton.getAttribute("data-prenom") || "";
     var dessin = bouton.querySelector(".compter-perso");
     perso.replaceChildren(dessin.cloneNode(true));
     partyPerso.replaceChildren(dessin.cloneNode(true));
