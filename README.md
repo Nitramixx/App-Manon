@@ -122,6 +122,12 @@ python app.py
 
 Puis ouvrir `http://127.0.0.1:5000` (port défini dans `app.py`).
 
+### Photos des proches
+
+Chaque proche a un lien personnel (Admin → Photos des proches) et envoie ses photos depuis son téléphone, sans compte. Elles passent par Cloudflare (`cloudflare/photos-famille`, avec les étapes de mise en ligne), puis `services/courrier.py` les récupère toutes les minutes et les range dans l'album « Reçues ». Sur l'accueil et Ma famille, le visage de la personne arrive dans une bulle avec une enveloppe ; Manon ouvre la photo en grand et peut donner un cœur, qui s'affiche sur le téléphone du proche. L'expéditeur est dans `photo.envoi.de`, jamais dans `personnes`, qui dit qui est sur la photo. À activer sur un seul PC, avec `FAMILLE_URL` et `FAMILLE_CLE` dans le `.env`.
+
+Une route qui fait `load_data()` puis `save_data()` doit porter `@exclusif` (`services/storage.py`), sinon elle peut effacer une photo qui arrive au même moment.
+
 ### Rapport hebdomadaire par e-mail
 
 Au démarrage (dans un thread, sans retarder le lancement), si le dernier envoi date de plus de 7 jours, l’app envoie à Martin un résumé de la semaine : temps par activité (estimé à partir des clics, session coupée après 5 min sans clic), jours d’utilisation, activités préférées, niveaux (palier Écriture, Compter, Puzzle, record Ballons) et signaux de blocage. Aucune pièce jointe, aucun appel à une IA. Aperçu et bouton « Envoyer le rapport maintenant » dans `/admin/rapport`. Les échecs sont notés dans `logs/rapport.log` et l’envoi est retenté au démarrage suivant.

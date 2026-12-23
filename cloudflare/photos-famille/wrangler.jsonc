@@ -1,0 +1,13 @@
+{
+  // Page d'envoi des photos de la famille. Mise en ligne : voir README.md à côté.
+  "name": "photos-manon",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [{ "binding": "BOITE", "bucket_name": "photos-manon" }],
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.png"], "fallthrough": true }
+  ]
+}

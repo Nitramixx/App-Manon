@@ -1,0 +1,94 @@
+{% extends 'admin_base.html' %}
+{% block title %}Photos des proches{% endblock %}
+{% block heading %}Photos des proches{% endblock %}
+{% block content %}
+<p class="muted">Chaque proche a son lien. Ses photos arrivent dans l'album « Reçues », et Manon les voit à l'accueil. Le cœur qu'elle donne s'affiche sur le téléphone de la personne.</p>
+
+{% if manque %}
+<p class="flash error">
+    À compléter dans le fichier <code>.env</code> : {{ manque|join(', ') }}.
+    Les étapes sont dans <code>cloudflare/photos-famille/README.md</code>.
+</p>
+{% elif etat.erreur %}
+<p class="flash error">{{ etat.erreur }}</p>
+{% endif %}
+{% if not heic_ok %}
+<p class="flash error">Les photos d'iPhone au format HEIC attendent : il manque le module <code>pillow-heif</code>. Relance l'app avec internet, le lanceur l'installe.</p>
+{% endif %}
+
+{% if not manque %}
+<form method="post" action="{{ url_for('courrier.relever') }}" class="admin-form">
+    <p>Dernier passage : <strong>{{ etat.dernier or 'pas encore' }}</strong>. L'app regarde toutes les minutes.</p>
+    <button type="submit" class="btn">Regarder maintenant</button>
+</form>
+{% endif %}
+
+<h2>Les liens</h2>
+{% if a_publier and proches and not manque %}
+<p class="muted">Un changement n'est pas encore arrivé sur Cloudflare. Les nouveaux liens marcheront après le prochain passage.</p>
+{% endif %}
+{% for proche in proches %}
+<div class="courrier-lien">
+    <strong>{{ proche.nom }}</strong>
+    {% if proche.lien %}
+    <input type="text" readonly value="{{ proche.lien }}" aria-label="Lien de {{ proche.nom }}">
+    <button type="button" class="btn primary" data-copier>Copier</button>
+    {% else %}
+    <span class="muted">Le lien s'affichera quand FAMILLE_URL sera rempli.</span>
+    {% endif %}
+    <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='lien') }}" data-confirmer="L'ancien lien de {{ proche.nom }} ne marchera plus.">
+        <button type="submit" class="btn">Changer le lien</button>
+    </form>
+    <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='retirer') }}" data-confirmer="{{ proche.nom }} ne pourra plus envoyer de photos.">
+        <button type="submit" class="btn">Couper</button>
+    </form>
+</div>
+{% else %}
+<p class="muted">Aucun lien pour l'instant.</p>
+{% endfor %}
+
+<form method="post" action="{{ url_for('courrier.ajouter') }}" class="admin-form courrier-ajout">
+    <label for="nom">Ajouter un proche</label>
+    <input type="text" id="nom" name="nom" list="idees" maxlength="40" required placeholder="Mamie" autocomplete="off">
+    <datalist id="idees">{% for nom in idees %}<option value="{{ nom }}">{% endfor %}</datalist>
+    <button type="submit" class="btn primary">Créer son lien</button>
+</form>
+<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne.</p>
+
+<h2>Photos reçues ({{ photos|length }})</h2>
+<div class="courrier-recues">
+    {% for photo in photos %}
+    <figure>
+        <img src="{{ photo.src }}" alt="Photo de {{ photo.envoi.de }}" loading="lazy">
+        <figcaption>
+            <strong>{{ photo.envoi.de }}</strong>
+            <span class="muted">{{ photo.date[:10] }}{% if photo.envoi.coeur %} · ❤️{% elif photo.envoi.vu %} · vue{% endif %}</span>
+        </figcaption>
+        <form method="post" action="{{ url_for('courrier.retirer', photo_id=photo.id) }}" data-confirmer="La photo sera effacée du PC et de Cloudflare.">
+            <button type="submit" class="btn">Retirer</button>
+        </form>
+    </figure>
+    {% else %}
+    <p class="muted">Rien pour l'instant.</p>
+    {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-copier]').forEach(function (bouton) {
+    bouton.addEventListener('click', function () {
+        var champ = bouton.parentNode.querySelector('input');
+        champ.select();
+        navigator.clipboard.writeText(champ.value).then(function () {
+            bouton.textContent = 'Copié';
+            setTimeout(function () { bouton.textContent = 'Copier'; }, 1500);
+        });
+    });
+});
+document.querySelectorAll('form[data-confirmer]').forEach(function (form) {
+    form.addEventListener('submit', function (ev) {
+        if (!confirm(form.getAttribute('data-confirmer'))) ev.preventDefault();
+    });
+});
+</script>
+{% endblock %}

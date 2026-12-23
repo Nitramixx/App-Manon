@@ -204,6 +204,17 @@ def list_generation_items(db=None):
             "method": "direct",
             "carriers": [],
         })
+    from services.courrier import phrases_a_generer
+    for item_id, text in phrases_a_generer(db):
+        items.append({
+            "id": item_id,
+            "kind": "phrase",
+            "label": text,
+            "text": text,
+            "file": item_id + ".wav",
+            "method": "direct",
+            "carriers": [],
+        })
     return items
 
 

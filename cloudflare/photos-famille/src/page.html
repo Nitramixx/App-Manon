@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbc4cb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Manon">
+<title>Photos pour Manon</title>
+<link rel="icon" href="/icone.png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style nonce="__NONCE__">
+  /* Couleurs de l'app de Manon ; le rose du texte et des boutons est foncé pour rester lisible. */
+  :root {
+    --fond: #fdf2f8; --rose: #fbc4cb; --rose-fort: #be1f63; --encre: #4a2b3a; --doux: #7a5a69; --blanc: #fff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--fond); color: var(--encre);
+    font: 400 1.125rem/1.45 Lato, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    background: linear-gradient(90deg, #fbc4cb, #bae6fd 33%, #bbf7d0 66%, #fde68a);
+    border-radius: 0 0 28px 28px; padding: calc(20px + env(safe-area-inset-top)) 20px 22px; text-align: center;
+  }
+  h1 { margin: 0; font-size: 1.75rem; font-weight: 900; line-height: 1.2; }
+  h2 { margin: 36px 0 12px; font-size: 1.25rem; font-weight: 900; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 16px calc(40px + env(safe-area-inset-bottom)); }
+  button, .choisir { font: inherit; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+  .choisir, .envoyer {
+    display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 72px;
+    padding: 14px 20px; border: 0; border-radius: 20px; font-size: 1.35rem; text-align: center;
+  }
+  .envoyer, .choisir { background: var(--rose-fort); color: var(--blanc); }
+  .avec-choix .choisir { background: var(--blanc); color: var(--rose-fort); min-height: 56px; font-size: 1.1rem; box-shadow: inset 0 0 0 2px var(--rose); }
+  .envoyer { margin-top: 12px; }
+  .envoyer:disabled { opacity: .6; cursor: default; }
+  #fichiers { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #fichiers:focus-visible + .choisir, button:focus-visible, summary:focus-visible { outline: 4px solid #1d6fa5; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .choix { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .choix li { display: grid; place-items: center; font-size: 2.2rem; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--rose); }
+  .choix img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .choix button {
+    position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: rgba(74, 43, 58, .8); color: var(--blanc); font-size: 1.3rem; line-height: 1;
+  }
+  .avance { height: 14px; margin-top: 16px; border-radius: 7px; background: var(--blanc); overflow: hidden; box-shadow: inset 0 0 0 2px var(--rose); }
+  .avance i { display: block; height: 100%; width: 0; background: var(--rose-fort); transition: width .2s; }
+  #message { margin: 14px 0 0; font-weight: 700; text-align: center; }
+  .envoyees { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .envoyees li { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 20px; background: var(--blanc); }
+  .vignette {
+    flex: none; width: 84px; height: 84px; border-radius: 14px; overflow: hidden; background: var(--fond);
+    display: grid; place-items: center; font-size: 2rem;
+  }
+  .vignette img { width: 100%; height: 100%; object-fit: cover; }
+  .envoyees strong { display: block; line-height: 1.25; }
+  .envoyees small { color: var(--doux); font-size: 1rem; }
+  .aimee { background: #ffe4ec !important; }
+  .aimee strong { color: var(--rose-fort); font-size: 1.2rem; }
+  details { margin-top: 36px; color: var(--doux); }
+  summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
+  details p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<header><h1 id="bonjour">Photos pour Manon</h1></header>
+<main>
+  <section id="envoi">
+    <ul class="choix" id="choix" hidden></ul>
+    <input type="file" id="fichiers" accept="image/*" multiple>
+    <label class="choisir" for="fichiers" id="choisir">Choisir des photos</label>
+    <button type="button" class="envoyer" id="envoyer" hidden></button>
+    <div class="avance" id="avance" hidden><i></i></div>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="suivi" hidden>
+    <h2>Tes photos envoyées</h2>
+    <ul class="envoyees" id="envoyees"></ul>
+  </section>
+
+  <details>
+    <summary>Garder cette page sur mon téléphone</summary>
+    <p><b>iPhone :</b> bouton Partager, puis « Sur l'écran d'accueil ».</p>
+    <p><b>Android :</b> menu ⋮, puis « Ajouter à l'écran d'accueil ».</p>
+    <p>Ce lien est personnel : les photos envoyées ici arrivent chez Manon avec ton prénom.</p>
+  </details>
+</main>
+
+<script nonce="__NONCE__">
+(function () {
+  "use strict";
+  var TAILLE_MAX = 40 * 1024 * 1024;
+  var ESSAIS = 3;
+  var base = location.pathname.replace(/\/+$/, "");
+  var $ = function (id) { return document.getElementById(id); };
+  var lien = document.createElement("link");
+  lien.rel = "manifest"; lien.href = base + "/manifeste";
+  document.head.appendChild(lien);
+
+  var choix = [];            // [{ fichier, url, id }]
+  var decalage = 0;          // horloge du serveur - horloge du téléphone
+  var enCours = false;
+  var affiche = "";
+
+  function pluriel(n) { return n > 1 ? n + " photos" : "la photo"; }
+  function dire(texte) { $("message").textContent = texte || ""; }
+
+  /* ---- Choisir ---- */
+  function dessinerChoix() {
+    var liste = $("choix");
+    liste.textContent = "";
+    choix.forEach(function (c) {
+      var li = document.createElement("li"), img = document.createElement("img"), non = document.createElement("button");
+      img.src = c.url; img.alt = "";
+      img.addEventListener("error", function () { img.replaceWith("📷"); });
+      non.type = "button"; non.textContent = "✕"; non.setAttribute("aria-label", "Ne pas envoyer cette photo");
+      non.hidden = enCours;
+      non.addEventListener("click", function () { oublier(c); dessinerChoix(); });
+      li.append(img, non);
+      liste.appendChild(li);
+    });
+    liste.hidden = !choix.length;
+    $("envoi").classList.toggle("avec-choix", choix.length > 0);
+    $("choisir").textContent = choix.length ? "Ajouter d'autres photos" : "Choisir des photos";
+    $("choisir").hidden = $("fichiers").disabled = enCours;
+    $("envoyer").hidden = !choix.length;
+    $("envoyer").disabled = enCours;
+    $("envoyer").textContent = enCours ? "Envoi en cours…" : "Envoyer " + pluriel(choix.length) + " à Manon";
+  }
+
+  function oublier(c) {
+    URL.revokeObjectURL(c.url);
+    choix.splice(choix.indexOf(c), 1);
+  }
+
+  $("fichiers").addEventListener("change", function () {
+    var lourdes = 0;
+    Array.prototype.forEach.call(this.files, function (f) {
+      if (f.size > TAILLE_MAX) { lourdes++; return; }
+      choix.push({ fichier: f, url: URL.createObjectURL(f), id: null });
+    });
+    this.value = "";
+    dire(lourdes ? "Trop lourd pour partir : " + lourdes + (lourdes > 1 ? " photos." : " photo.") : "");
+    dessinerChoix();
+  });
+
+  /* ---- Envoyer ---- */
+  function nouvelId() {
+    var octets = crypto.getRandomValues(new Uint8Array(8)), hexa = "";
+    octets.forEach(function (o) { hexa += o.toString(16).padStart(2, "0"); });
+    return (9e12 - Math.round(Date.now() + decalage)) + "-" + hexa;
+  }
+
+  function typeDe(f) {
+    if (f.type) return f.type;
+    return /\.hei[cf]$/i.test(f.name) ? "image/heic" : "image/jpeg";
+  }
+
+  function mettre(adresse, corps, type, avance) {
+    return new Promise(function (ok, non) {
+      var x = new XMLHttpRequest();
+      x.open("PUT", base + adresse);
+      x.setRequestHeader("Content-Type", type);
+      if (avance) x.upload.onprogress = function (e) { if (e.lengthComputable) avance(e.loaded / e.total); };
+      x.onload = function () {
+        if (x.status >= 200 && x.status < 300) { ok(); return; }
+        var err = new Error("");
+        try { err.message = JSON.parse(x.responseText).erreur || ""; } catch (e) {}
+        err.definitif = x.status >= 400 && x.status < 500;
+        non(err);
+      };
+      x.onerror = function () { non(new Error("")); };
+      x.send(corps);
+    });
+  }
+
+  function attendre(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+  async function envoyerUne(c, avance) {
+    c.id = c.id || nouvelId();   // gardé d'un essai à l'autre : jamais de doublon
+    for (var essai = 1; ; essai++) {
+      try { await mettre("/envois/" + c.id, c.fichier, typeDe(c.fichier), avance); break; }
+      catch (err) {
+        if (err.definitif || essai >= ESSAIS) throw err;
+        await attendre(1500 * essai);
+      }
+    }
+    try {
+      var mini = await miniature(c.url);
+      if (mini) await mettre("/miniatures/" + c.id, mini, "image/jpeg");
+    } catch (e) { /* la photo est partie : la vignette est un petit plus */ }
+  }
+
+  function miniature(url) {
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.onerror = function () { ok(null); };
+      img.onload = function () {
+        var cote = 240, c = document.createElement("canvas"), g = c.getContext("2d");
+        var w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h);
+        c.width = c.height = cote;
+        g.fillStyle = "#fff"; g.fillRect(0, 0, cote, cote);
+        g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, cote, cote);
+        c.toBlob(ok, "image/jpeg", 0.8);
+      };
+      img.src = url;
+    });
+  }
+
+  $("envoyer").addEventListener("click", async function () {
+    if (enCours || !choix.length) return;
+    enCours = true;
+    var total = choix.length, faites = 0, souci = null;
+    var barre = $("avance").firstElementChild;
+    barre.style.width = "0";
+    $("avance").hidden = false;
+    dire("");
+    dessinerChoix();
+    while (choix.length) {
+      var c = choix[0];
+      try {
+        await envoyerUne(c, function (part) { barre.style.width = (100 * (faites + part) / total) + "%"; });
+      } catch (err) { souci = err; break; }
+      faites++;
+      oublier(c);
+      dessinerChoix();
+    }
+    enCours = false;
+    $("avance").hidden = true;
+    dessinerChoix();
+    if (souci) dire((souci.message || "La connexion a coupé.") + " Il reste " + (choix.length > 1 ? choix.length + " photos" : "une photo") + " à envoyer.");
+    else dire(faites > 1 ? "C'est parti ! Manon va recevoir tes " + faites + " photos." : "C'est parti ! Manon va recevoir ta photo.");
+    suivre();
+  });
+
+  window.addEventListener("beforeunload", function (e) { if (enCours) e.preventDefault(); });
+
+  /* ---- Suivre ---- */
+  var PHRASES = {
+    envoye: "Envoyée. Elle attend l'ordinateur de Manon",
+    recu: "Arrivée chez Manon",
+    vu: "Manon l'a regardée",
+    coeur: "Manon a aimé ta photo ❤️",
+    illisible: "Cette photo n'a pas pu s'ouvrir"
+  };
+
+  function dessinerSuivi(envois) {
+    var liste = $("envoyees");
+    liste.textContent = "";
+    envois.forEach(function (e) {
+      var li = document.createElement("li"), v = document.createElement("div"), img = document.createElement("img");
+      var texte = document.createElement("div"), phrase = document.createElement("strong"), date = document.createElement("small");
+      if (e.etat === "coeur") li.className = "aimee";
+      v.className = "vignette";
+      img.alt = ""; img.src = base + "/miniatures/" + e.id;
+      img.addEventListener("error", function () { v.textContent = "📷"; });
+      v.appendChild(img);
+      phrase.textContent = PHRASES[e.etat] || PHRASES.envoye;
+      date.textContent = new Date(e.date).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      texte.append(phrase, date);
+      li.append(v, texte);
+      liste.appendChild(li);
+    });
+    $("suivi").hidden = !envois.length;
+  }
+
+  async function suivre() {
+    try {
+      var res = await fetch(base + "/etat", { cache: "no-store" });
+      if (!res.ok) { if (res.status === 404) dire("Ce lien ne marche plus. Demandes-en un nouveau."); return; }
+      var data = await res.json();
+      decalage = data.maintenant - Date.now();
+      $("bonjour").textContent = "Bonjour " + data.nom + " !";
+      var cle = JSON.stringify(data.envois);
+      if (cle !== affiche) { affiche = cle; dessinerSuivi(data.envois); }
+    } catch (e) { /* hors ligne : on réessaie au prochain passage */ }
+  }
+
+  suivre();
+  setInterval(function () { if (!document.hidden && !enCours) suivre(); }, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && !enCours) suivre(); });
+})();
+</script>
+</body>
+</html>

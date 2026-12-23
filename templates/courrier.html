@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Une photo pour Manon - Jeux Manon{% endblock %}
+{% block game_name %}courrier{% endblock %}
+{% block nav %}{{ nom }}{% endblock %}
+{% block content %}
+{# La photo d'un proche en grand. Un seul geste : le cœur, qui repart vers son téléphone. #}
+<div class="courrier" id="courrier" data-id="{{ photo.id }}" data-voix='{{ voix_coeur|tojson }}'>
+    <img class="courrier-photo" id="courrier-photo" src="{{ src }}" alt="Photo de {{ nom }}">
+    <div class="courrier-gestes">
+        <span class="courrier-visage" aria-hidden="true">{% if visage %}<img src="{{ visage }}" alt="">{% else %}{{ nom[0] }}{% endif %}</span>
+        <button type="button" class="courrier-coeur{% if photo.envoi.coeur %} donne{% endif %}" id="courrier-coeur" data-log-id="courrier-coeur" aria-label="Envoyer un cœur à {{ nom }}">
+            <svg viewBox="0 0 100 92" aria-hidden="true"><path d="M50 88C20 64 5 48 5 29 5 14 16 5 28 5c10 0 18 6 22 14C54 11 62 5 72 5c12 0 23 9 23 24 0 19-15 35-45 59z"/></svg>
+        </button>
+        {% if suivante %}
+        <a class="courrier-suite" href="{{ url_for('courrier.ouvrir', photo_id=suivante.id) }}" data-log-id="courrier-suite" aria-label="Photo suivante">
+            <svg viewBox="0 0 46 34" aria-hidden="true"><path d="M4 17h37M28 4l13 13-13 13"/></svg>
+        </a>
+        {% endif %}
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/courrier_photo.js', v=asset_v('js/courrier_photo.js')) }}"></script>
+{% endblock %}

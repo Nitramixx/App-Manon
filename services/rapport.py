@@ -45,6 +45,7 @@ ACTIVITES = (
     ("/writing", "Écriture"),
     ("/compter", "Compter"),
     ("/photos", "Photos"),
+    ("/courrier", "Courrier de la famille"),
     ("/music", "Musique"),
     ("/videos", "Vidéos"),
     ("/story", "Histoires"),

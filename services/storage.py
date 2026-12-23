@@ -1,13 +1,29 @@
 """Lecture et écriture atomique de database.json."""
 
+import functools
 import json
 import os
 import tempfile
 import threading
+import time
 
 from config_ia import database_path
 
-_lock = threading.Lock()
+# Réentrant : une route « exclusif » peut appeler update_db.
+_lock = threading.RLock()
+
+
+def exclusif(view):
+    """Pour une route qui fait load_data puis save_data : personne n'écrit entre les deux.
+
+    Sans cela, une photo de la famille arrivée au milieu (services/courrier.py)
+    serait effacée par la sauvegarde.
+    """
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        with _lock:
+            return view(*args, **kwargs)
+    return wrapper
 
 
 def load_db():
@@ -21,6 +37,17 @@ def load_db():
     return data
 
 
+def _remplacer(tmp, path):
+    """Windows refuse le remplacement tant qu'une autre page lit le fichier : on insiste un peu."""
+    for _ in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    os.replace(tmp, path)
+
+
 def atomic_write_json(path, data):
     directory = os.path.dirname(os.path.abspath(path)) or "."
     os.makedirs(directory, exist_ok=True)
@@ -31,7 +58,7 @@ def atomic_write_json(path, data):
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        _remplacer(tmp, path)
     except Exception:
         try:
             os.remove(tmp)

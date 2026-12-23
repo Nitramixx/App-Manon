@@ -6,7 +6,7 @@ import re
 import media_manager
 from services import parcours, puzzle_niveau
 from services.personnes import personnes_de
-from services.storage import update_db
+from services.storage import atomic_write_json, exclusif, update_db
 import unicodedata
 import random
 import datetime
@@ -168,6 +168,7 @@ def _update_game_best(game_key, score):
     return current
 
 @app.route('/api/games/bubble/best', methods=['POST'])
+@exclusif
 def api_bubble_best():
     payload = request.get_json(silent=True) or {}
     try:
@@ -178,6 +179,7 @@ def api_bubble_best():
     return jsonify({'ok': True, 'best_score': best})
 
 @app.route('/api/games/voiture/best', methods=['POST'])
+@exclusif
 def api_voiture_best():
     payload = request.get_json(silent=True) or {}
     try:
@@ -188,6 +190,7 @@ def api_voiture_best():
     return jsonify({'ok': True, 'best_score': best})
 
 @app.route('/api/games/ballons/best', methods=['POST'])
+@exclusif
 def api_ballons_best():
     payload = request.get_json(silent=True) or {}
     try:
@@ -206,6 +209,7 @@ def admin_games():
     return render_template('admin_games.html', config=config)
 
 @app.route('/admin/games/save', methods=['POST'])
+@exclusif
 def save_games_config():
     data = load_data()
     data['games_config'] = {
@@ -670,6 +674,7 @@ def planning():
 
 # --- ROUTE ACTION : Valider une tâche (AJAX) ---
 @app.route('/planning/validate', methods=['POST'])
+@exclusif
 def planning_validate():
     data = load_data()
     today_str = datetime.datetime.now().strftime("%Y-%m-%d")
@@ -866,6 +871,7 @@ def admin_planning():
 
 # --- SAUVEGARDE ROUTINE (Avec Options Dynamiques & Audio) ---
 @app.route('/admin/planning/routine/save', methods=['POST'])
+@exclusif
 def save_routine_item():
     data = load_data()
     items = data.get('planning_routine', [])
@@ -925,6 +931,7 @@ def save_routine_item():
 
 # --- SAUVEGARDE HEBDOMADAIRE ---
 @app.route('/admin/planning/weekly/save', methods=['POST'])
+@exclusif
 def save_weekly_item():
     data = load_data()
     items = data.get('planning_weekly', [])
@@ -967,6 +974,7 @@ def save_weekly_item():
 
 # --- SAUVEGARDE ÉVÉNEMENTS ---
 @app.route('/admin/planning/event/save', methods=['POST'])
+@exclusif
 def save_event_item():
     data = load_data()
     items = data.get('planning_events', [])
@@ -1009,6 +1017,7 @@ def save_event_item():
 
 # --- SAUVEGARDE VACANCES ---
 @app.route('/admin/planning/holiday/save', methods=['POST'])
+@exclusif
 def save_holiday_item():
     data = load_data()
     items = data.get('planning_holidays', [])
@@ -1033,6 +1042,7 @@ def save_holiday_item():
 
 # --- SUPPRESSION GÉNÉRIQUE ---
 @app.route('/admin/planning/delete', methods=['POST'])
+@exclusif
 def delete_planning_item():
     data = load_data()
     category = request.form.get('category') # 'planning_routine', 'planning_weekly', etc.
@@ -1050,11 +1060,11 @@ def save_data(data):
     Prend le dictionnaire Python 'data' et l'écrase dans le fichier database.json
     pour sauvegarder les changements définitivement.
     """
-    with open('database.json', 'w', encoding='utf-8') as f:
-        json.dump(data, f, indent=4, ensure_ascii=False)
+    atomic_write_json(os.path.join(BASE_DIR, 'database.json'), data)
 
     
 @app.route('/api/create_writing_theme', methods=['POST'])
+@exclusif
 def api_create_writing_theme():
     try:
         data = load_data()
@@ -1135,6 +1145,7 @@ def api_get_media_data():
         return jsonify({'success': False, 'error': str(e)})
 
 @app.route('/api/add_media', methods=['POST'])
+@exclusif
 def api_add_media():
     data = request.json
     category = data.get('category')
@@ -1150,6 +1161,7 @@ def api_add_media():
 
 # 2. API POUR MODIFIER LES TAGS D'UN FICHIER MÉDIA
 @app.route('/api/update_file_tags', methods=['POST'])
+@exclusif
 def api_update_file_tags():
     try:
         data = request.json
@@ -1183,6 +1195,7 @@ def api_update_file_tags():
         return jsonify({'success': False, 'error': str(e)}), 500
     
 @app.route('/api/bulk_update_file_tags', methods=['POST'])
+@exclusif
 def api_bulk_update_file_tags():
     try:
         data = request.json
@@ -1232,6 +1245,7 @@ def api_bulk_update_file_tags():
     
 # --- 2. NOUVELLE API : ENREGISTRER DEPUIS L'INBOX ---
 @app.route('/api/bulk_add_inbox', methods=['POST'])
+@exclusif
 def api_bulk_add_inbox():
     try:
         data = request.json
@@ -1293,6 +1307,7 @@ def api_bulk_add_inbox():
         return jsonify({'success': False, 'error': str(e)}), 500
     
 @app.route('/api/delete_media', methods=['POST'])
+@exclusif
 def api_delete_media():
     try:
         data = request.json
@@ -1325,6 +1340,7 @@ def api_delete_media():
 
 # --- NOUVELLE API GÉNÉRIQUE : CRÉATION DE THÈME (POUR TOUT TYPE) ---
 @app.route('/api/create_theme', methods=['POST'])
+@exclusif
 def api_create_theme():
     try:
         data = load_data()
@@ -1426,6 +1442,7 @@ def get_themes_for_category(data, category):
 # --- NOUVELLE API CRÉATION HISTOIRE (MULTIPART/FILES) ---
 # 2. MODIFIER L'API DE SAUVEGARDE (Gestion Mode Édition)
 @app.route('/api/add_story_complex', methods=['POST'])
+@exclusif
 def api_add_story_complex():
     try:
         data = load_data()
@@ -1526,6 +1543,7 @@ def api_add_story_complex():
         return jsonify({'success': False, 'error': str(e)}), 500
     
 @app.route('/api/update_theme', methods=['POST'])
+@exclusif
 def api_update_theme():
     try:
         data = load_data()
@@ -1613,6 +1631,7 @@ def api_update_theme():
 
 # 3. API SUPPRESSION THÈME
 @app.route('/api/delete_theme', methods=['POST'])
+@exclusif
 def api_delete_theme():
     try:
         data = load_data()
@@ -1644,6 +1663,7 @@ def api_delete_theme():
     
 # 3. AJOUTER L'API DE SUPPRESSION D'HISTOIRE
 @app.route('/api/delete_story', methods=['POST'])
+@exclusif
 def api_delete_story():
     try:
         story_id = request.json.get('id')
@@ -1705,6 +1725,7 @@ def api_get_tags(category):
     return jsonify(tags)
 
 @app.route('/api/tags/create', methods=['POST'])
+@exclusif
 def api_create_tag():
     """Crée un nouveau tag global"""
     data = request.json
@@ -1720,6 +1741,7 @@ def api_create_tag():
 
 # 1. REMPLACER L'ANCIENNE ROUTE api_add_word PAR CELLE-CI
 @app.route('/api/add_word', methods=['POST'])
+@exclusif
 def api_add_word():
     """Ajoute OU Modifie un mot"""
     data = request.json
@@ -1803,6 +1825,7 @@ def _generate_voice_for_new_words(db_data):
 
 # 2. AJOUTER LA ROUTE DE SUPPRESSION
 @app.route('/api/delete_word', methods=['POST'])
+@exclusif
 def api_delete_word():
     try:
         word_id = request.json.get('id')
@@ -1839,6 +1862,7 @@ def admin_memory():
     return render_template('admin_memory.html', config=config)
 
 @app.route('/admin/memory/save', methods=['POST'])
+@exclusif
 def save_memory_config():
     """Sauvegarde les préférences du Memory"""
     data = load_data()
@@ -2050,6 +2074,8 @@ from blueprints.rapport import rapport_bp
 app.register_blueprint(rapport_bp)
 from blueprints.famille import famille_bp
 app.register_blueprint(famille_bp)
+from blueprints.courrier import courrier_bp
+app.register_blueprint(courrier_bp)
 
 if __name__ == '__main__':
     dev = os.environ.get('MANON_DEBUG', '1') != '0'
@@ -2057,4 +2083,6 @@ if __name__ == '__main__':
     if not dev or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
         from services.rapport import envoyer_si_du_en_arriere_plan
         envoyer_si_du_en_arriere_plan()
+        from services.courrier import relever_en_arriere_plan
+        relever_en_arriere_plan()
     app.run(host='127.0.0.1', port=5000, debug=dev, use_reloader=dev)

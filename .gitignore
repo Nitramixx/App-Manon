@@ -32,3 +32,8 @@ logs/
 voice_data/
 static/audio/voices/
 static/audio/personnes/
+
+# Outils de mise en ligne de la page des proches
+node_modules/
+.wrangler/
+.dev.vars
