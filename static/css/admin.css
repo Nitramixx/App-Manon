@@ -370,6 +370,7 @@ a.btn.primary {
 /* Courrier des proches */
 .courrier-lien { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ddd; }
 .courrier-lien strong { min-width: 110px; }
+.courrier-lien img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 .courrier-lien input { flex: 1 1 260px; padding: 8px; font: inherit; }
 .courrier-ajout { margin-top: 16px; }
 .courrier-ajout input { padding: 8px; font: inherit; }

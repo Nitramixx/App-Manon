@@ -87,6 +87,7 @@ def admin_courrier():
     url, _cle, manque = courrier.config()
     liste = courrier.proches(db)
     deja = {_key(p["nom"]) for p in liste}
+    choisies = courrier.visages(db)
     lettres = sorted(courrier.recues(db), key=lambda p: p["envoi"].get("date") or 0, reverse=True)
     return render_template(
         "admin_courrier.html",
@@ -94,7 +95,8 @@ def admin_courrier():
         etat=courrier.etat(),
         heic_ok=courrier.HEIC_OK,
         a_publier=(db.get("courrier") or {}).get("a_publier"),
-        proches=[dict(p, lien="" if "FAMILLE_URL" in manque else courrier.lien(p)) for p in liste],
+        proches=[dict(p, lien="" if "FAMILLE_URL" in manque else courrier.lien(p),
+                      visage=_photo_src(choisies.get(_key(p["nom"])))) for p in liste],
         idees=[nom for nom in prenoms_distincts(db) if _key(nom) not in deja],
         ffmpeg_ok=bool(ffmpeg_exe()),
         lettres=[dict(p, src=_photo_src(p), genre=courrier.genre_de(p)) for p in lettres],
@@ -118,10 +120,13 @@ def ajouter():
     return _retour(action, "Lien créé. Copie-le et envoie-le à cette personne.")
 
 
-@courrier_bp.route("/admin/courrier/proche/<pid>/<any(lien, retirer):quoi>", methods=["POST"])
+@courrier_bp.route("/admin/courrier/proche/<pid>/<any(lien, retirer, visage):quoi>", methods=["POST"])
 def changer_proche(pid, quoi):
     if quoi == "lien":
         return _retour(lambda: courrier.nouveau_lien(pid), "Nouveau lien créé. L'ancien ne marche plus.")
+    if quoi == "visage":
+        nom = next((p["nom"] for p in courrier.proches(load_db()) if p["pid"] == pid), "")
+        return _retour(lambda: courrier.retirer_visage(nom), "Photo de profil retirée.")
     return _retour(lambda: courrier.retirer_proche(pid), "Lien coupé. Ce qui est déjà arrivé reste.")
 
 

@@ -23,13 +23,18 @@
     return [r * s * Math.cos(t), r * u * 0.8, r * s * Math.sin(t)];
   }
 
+  /* Deux tailles par visage : la petite pour flotter, la grande quand la bulle gonfle
+   * (jusqu'à 600 px sur un écran Full HD). Agrandir la petite donnerait une photo floue. */
+  var PETIT = 256, GRAND = 768;
+
   /* Visage rond : la photo recadrée au centre, ou l'initiale sur un fond pastel. */
-  function rond(p, i, img) {
-    var S = 200, c = S / 2, o = document.createElement("canvas");
+  function rond(p, i, img, S) {
+    var c = S / 2, o = document.createElement("canvas");
     o.width = o.height = S;
     var g = o.getContext("2d");
+    g.imageSmoothingQuality = "high";
     g.save();
-    g.beginPath(); g.arc(c, c, c - 5, 0, 7); g.clip();
+    g.beginPath(); g.arc(c, c, c - S / 40, 0, 7); g.clip();
     g.fillStyle = PASTELS[i % 4]; g.fillRect(0, 0, S, S);
     if (img && img.naturalWidth) {
       var w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
@@ -38,24 +43,27 @@
       g.drawImage(img, sx, sy, side, side, 0, 0, S, S);
     } else {
       g.fillStyle = "#fff";
-      g.font = "900 96px Lato, Arial, sans-serif";
+      g.font = "900 " + S * 0.48 + "px Lato, Arial, sans-serif";
       g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText((p.nom || "?").charAt(0).toUpperCase(), c, c + 6);
+      g.fillText((p.nom || "?").charAt(0).toUpperCase(), c, c + S * 0.03);
     }
     g.restore();
-    g.strokeStyle = "#fff"; g.lineWidth = 10;
-    g.beginPath(); g.arc(c, c, c - 6, 0, 7); g.stroke();
+    g.strokeStyle = "#fff"; g.lineWidth = S / 20;
+    g.beginPath(); g.arc(c, c, c - S * 0.03, 0, 7); g.stroke();
     return o;
   }
 
   var items = [];
   proches.forEach(function (p, i) {
     var r = 0.55 + Math.random() * 0.45, xyz = sph(r);
-    var it = { kind: "f", p: p, img: rond(p, i, null), x: xyz[0], y: xyz[1], z: xyz[2], ox: 0, oy: 0, vx: 0, vy: 0, base: 96 };
+    var it = { kind: "f", p: p, img: rond(p, i, null, PETIT), grand: rond(p, i, null, GRAND), x: xyz[0], y: xyz[1], z: xyz[2], ox: 0, oy: 0, vx: 0, vy: 0, base: 96 };
     items.push(it);
     if (p.photo) {
       var im = new Image();
-      im.onload = function () { it.img = rond(p, i, im); };
+      im.onload = function () {
+        it.img = rond(p, i, im, PETIT);
+        it.grand = rond(p, i, im, GRAND);
+      };
       im.src = p.photo;
     }
   });
@@ -65,12 +73,13 @@
       base: 3 + Math.random() * 8, ph: Math.random() * 6.28, col: BULLES[b % 4] });
   }
 
-  var W = 0, H = 0;
+  var W = 0, H = 0, dpr = 1;
   function size() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = stage.clientWidth; H = stage.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingQuality = "high";   // remis à zéro avec la taille du canvas
   }
   if (window.ResizeObserver) { var obs = new ResizeObserver(size); obs.observe(stage); }
   else window.addEventListener("resize", size);
@@ -284,7 +293,7 @@
       ctx.globalAlpha = hl && hl.it === o ? 1 : 0.45 + 0.55 * depth;
       if (vedette) { ctx.shadowColor = "rgba(244,114,182,.65)"; ctx.shadowBlur = 26; }
       else { ctx.shadowColor = "rgba(0,0,0,.15)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4; }
-      ctx.drawImage(o.img, o.sx - o.sr, o.sy - o.sr, o.sr * 2, o.sr * 2);
+      ctx.drawImage(o.sr * 2 * dpr > PETIT ? o.grand : o.img, o.sx - o.sr, o.sy - o.sr, o.sr * 2, o.sr * 2);
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.globalAlpha = 1;
       if (o === hover && !(hl && hl.it === o)) etiquette(o.p.nom, o.sx, o.sy + o.sr + 18);
     }

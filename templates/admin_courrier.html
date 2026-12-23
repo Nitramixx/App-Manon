@@ -35,6 +35,7 @@
 {% endif %}
 {% for proche in proches %}
 <div class="courrier-lien">
+    {% if proche.visage %}<img src="{{ proche.visage }}" alt="Photo de profil de {{ proche.nom }}">{% endif %}
     <strong>{{ proche.nom }}</strong>
     {% if proche.lien %}
     <input type="text" readonly value="{{ proche.lien }}" aria-label="Lien de {{ proche.nom }}">
@@ -45,6 +46,11 @@
     <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='lien') }}" data-confirmer="L'ancien lien de {{ proche.nom }} ne marchera plus.">
         <button type="submit" class="btn">Changer le lien</button>
     </form>
+    {% if proche.visage %}
+    <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='visage') }}" data-confirmer="La photo de profil de {{ proche.nom }} sera effacée.">
+        <button type="submit" class="btn">Retirer la photo</button>
+    </form>
+    {% endif %}
     <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='retirer') }}" data-confirmer="{{ proche.nom }} ne pourra plus rien envoyer.">
         <button type="submit" class="btn">Couper</button>
     </form>
@@ -59,7 +65,7 @@
     <datalist id="idees">{% for nom in idees %}<option value="{{ nom }}">{% endfor %}</datalist>
     <button type="submit" class="btn primary">Créer son lien</button>
 </form>
-<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne. Avec son lien, elle peut aussi prêter sa voix à l'app, une phrase à la fois. Un enfant sans téléphone a aussi son lien : envoie-le à son parent, qui choisira en haut de la page qui écrit à Manon. À réécouter dans <a href="{{ url_for('personnes.admin_personnes') }}">Personnes</a>.</p>
+<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne. Avec son lien, elle peut choisir sa photo de profil et prêter sa voix à l'app, une phrase à la fois. Un enfant sans téléphone a aussi son lien : envoie-le à son parent, qui choisira en haut de la page qui écrit à Manon. À réécouter dans <a href="{{ url_for('personnes.admin_personnes') }}">Personnes</a>.</p>
 
 <h2>Reçus ({{ lettres|length }})</h2>
 <div class="courrier-recues">

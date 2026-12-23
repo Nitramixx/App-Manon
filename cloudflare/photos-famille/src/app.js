@@ -11,6 +11,7 @@
  *   miniatures/<pid>/<id>      la petite image montrée au proche
  *   fiches/<pid>/<id>          vide ; le genre et l'état sont dans ses métadonnées
  *   prises/<pid>/<phrase>      vide ; la dernière prise d'une phrase prêtée, { id, etat }
+ *   prises/<pid>/visage        pareil, pour la photo de profil
  *   attente/<id>               vide ; présent tant que le PC n'a pas pris l'envoi
  *   debuts/<pid>/<id>          vide ; une vidéo commencée, pour en limiter le nombre
  *
@@ -25,6 +26,7 @@ export const TAILLES = { photo: 40 * MO, vocal: 20 * MO, video: 500 * MO };
 export const MORCEAU = 16 * MO;
 export const VIDEOS_PAR_JOUR = 10;
 const PRISE_MAX = 3 * MO;
+const VISAGE = "visage";          // comme VISAGE dans services/courrier.py
 const GENRES = { image: "photo", audio: "vocal", video: "video" };
 export const MINIATURE_MAX = 200 * 1024;
 export const ENVOIS_PAR_JOUR = 200;
@@ -113,7 +115,9 @@ async function etat(boite, proche) {
   const racine = `prises/${proche.pid}/`;
   const dites = await boite.list({ prefix: racine, include: ["customMetadata"] });
   const prises = Object.fromEntries(dites.objects.map((o) => [o.key.slice(racine.length), o.customMetadata.etat]));
-  return json({ nom: proche.nom, maintenant: Date.now(), envois, prises });
+  const portrait = dites.objects.find((o) => o.key === racine + VISAGE);
+  delete prises[VISAGE];
+  return json({ nom: proche.nom, maintenant: Date.now(), envois, prises, visage: portrait ? portrait.customMetadata : null });
 }
 
 async function tropDEnvois(boite, prefixe, maximum) {
@@ -146,8 +150,8 @@ async function mettreEnAttente(boite, proche, id, fiche, meta) {
 
 const TROP = "Beaucoup d'envois aujourd'hui ! La suite pourra partir demain.";
 
-/* Une phrase prêtée à l'app. La nouvelle prise remplace la précédente, arrivée ou non. */
-async function recevoirPrise(boite, proche, id, phrase, type, request) {
+/* Une phrase prêtée à l'app, ou la photo de profil. La nouvelle prise remplace la précédente, arrivée ou non. */
+async function recevoirPrise(boite, proche, id, phrase, genre, type, request) {
   const { taille, refus } = tailleAnnoncee(request, PRISE_MAX);
   if (refus) return refus;
   const cle = `prises/${proche.pid}/${phrase}`;
@@ -159,7 +163,7 @@ async function recevoirPrise(boite, proche, id, phrase, type, request) {
     const vieux = avant.customMetadata.id;
     await boite.delete([`attente/${vieux}`, `envois/${proche.pid}/${vieux}`]);
   }
-  await mettreEnAttente(boite, proche, id, null, { genre: "vocal", ligne: phrase, type, taille: String(taille) });
+  await mettreEnAttente(boite, proche, id, null, { genre, ligne: phrase, type, taille: String(taille) });
   return json({ ok: true }, 201);
 }
 
@@ -170,8 +174,8 @@ async function recevoirFichier(boite, proche, id, request, phrases) {
   if (genre !== "photo" && genre !== "vocal") return erreur(415, "Ce fichier n'est ni une photo ni un vocal.");
   const phrase = request.headers.get("X-Ligne");
   if (phrase) {
-    if (genre !== "vocal" || !phrases.has(phrase)) return erreur(400, "Phrase inconnue.");
-    return recevoirPrise(boite, proche, id, phrase, type, request);
+    if (phrase === VISAGE ? genre !== "photo" : genre !== "vocal" || !phrases.has(phrase)) return erreur(400, "Phrase inconnue.");
+    return recevoirPrise(boite, proche, id, phrase, genre, type, request);
   }
   const { taille, refus } = tailleAnnoncee(request, TAILLES[genre]);
   if (refus) return refus;
@@ -244,6 +248,13 @@ async function montrerMiniature(boite, proche, id) {
   });
 }
 
+async function montrerVisage(boite, proche) {
+  const prise = await boite.head(`prises/${proche.pid}/${VISAGE}`);
+  const objet = prise && (await boite.get(`envois/${proche.pid}/${prise.customMetadata.id}`));
+  if (!objet) return erreur(404, "Pas de photo de profil.");
+  return new Response(objet.body, { headers: { ...SECURITE, "Content-Type": objet.httpMetadata.contentType } });
+}
+
 /* `avec` : les autres profils de ce téléphone. L'icône de l'écran d'accueil d'un iPhone a sa
  * propre mémoire ; elle les retrouve dans son adresse de départ. */
 function manifeste(jeton, url) {
@@ -277,6 +288,7 @@ async function coteProche(request, boite, morceaux, { page, groupes, phrases }) 
   }
   if (!quoi && lecture) return pageHtml(page, groupes);
   if (quoi === "etat" && lecture) return etat(boite, proche);
+  if (quoi === "visage" && lecture) return montrerVisage(boite, proche);
   if (quoi === "manifeste" && lecture) return manifeste(jeton, new URL(request.url));
   if (id && RE_ID.test(id)) {
     if (quoi === "envois" && request.method === "PUT") return recevoirFichier(boite, proche, id, request, phrases);
@@ -321,7 +333,7 @@ async function noterEtats(boite, request, phrases) {
   if (!Array.isArray(lignes) || lignes.length > 10) return erreur(400, "10 états au plus par appel.");
   if (!lignes.every((l) => l && RE_ID.test(l.id) && RE_PID.test(l.pid))) return erreur(400, "État invalide.");
   for (const ligne of lignes) {
-    if (phrases.has(ligne.ligne)) {
+    if (ligne.ligne === VISAGE || phrases.has(ligne.ligne)) {
       await noterPrise(boite, ligne);
       continue;
     }

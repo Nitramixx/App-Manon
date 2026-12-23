@@ -14,6 +14,7 @@ Dans database.json :
     video[].envoi       pareil, avec genre « video »
     courrier.vocaux     [{path, duree, date, envoi}], avec genre « vocal »
     courrier.proches    [{pid, nom, jeton}] ; le jeton fait le lien personnel
+    courrier.visages    {clé du prénom: {nom, path, id, pid}}, la photo de profil choisie par chacun
     courrier.a_publier  True tant que Cloudflare n'a pas la dernière liste des proches
     courrier.sortie     {id: {pid, recu, vu, coeur, retire, ligne}} pas encore transmis
 
@@ -21,7 +22,8 @@ L'expéditeur n'est jamais mis dans `personnes`, qui dit qui figure SUR la photo
 sinon la photo du chien envoyée par Mamie deviendrait le visage de Mamie.
 
 Un envoi avec `ligne` (« prenom », « bravo »…) n'est pas une lettre : c'est la voix du
-proche prêtée à l'app, rangée par services/voix_famille.py.
+proche prêtée à l'app, rangée par services/voix_famille.py. Avec la ligne « visage », c'est
+sa photo de profil : celle des bulles, à la place d'une photo prise dans les albums.
 """
 
 import hashlib
@@ -55,6 +57,7 @@ except ImportError:
     HEIC_OK = False
 
 ALBUM = "Reçues"
+VISAGE = "visage"                  # comme VISAGE dans app.js
 COUVERTURE = "famille-recues.jpg"
 COUVERTURE_VIDEO = "famille-videos.jpg"
 INTERVALLE_SECONDES = 60
@@ -129,6 +132,7 @@ def _courrier(db):
     courrier.setdefault("proches", [])
     courrier.setdefault("sortie", {})
     courrier.setdefault("vocaux", [])
+    courrier.setdefault("visages", {})
     return courrier
 
 
@@ -188,6 +192,43 @@ def _changer_proche(pid, action):
         courrier["a_publier"] = True
 
     update_db(mutate)
+    relever_bientot()
+
+
+# ---------- Les photos de profil ----------
+
+def visages(db):
+    """{clé du prénom: {nom, path, id, pid}}"""
+    courrier = db.get("courrier") if isinstance(db.get("courrier"), dict) else {}
+    return courrier.get("visages") or {}
+
+
+def _changer_visage(nom, nouveau, **etats):
+    """Remplace la photo de profil, ou l'enlève si `nouveau` est vide. Renvoie l'ancienne."""
+    ancien = {}
+
+    def mutate(db):
+        rangs = _courrier(db)["visages"]
+        ancien.update(rangs.pop(_key(nom), None) or {})
+        if nouveau:
+            rangs[_key(nom)] = nouveau
+        concerne = nouveau or ancien
+        if concerne:
+            _noter_sortie(db, concerne["id"], concerne["pid"], ligne=VISAGE, **etats)
+
+    update_db(mutate)
+    if ancien and ancien["path"] != (nouveau or {}).get("path"):
+        try:
+            os.remove(os.path.join(_photos_dir(), os.path.basename(ancien["path"])))
+        except OSError:
+            pass
+    return ancien
+
+
+def retirer_visage(nom):
+    """Enlève la photo de profil de l'app, du disque et de Cloudflare."""
+    if not _changer_visage(nom, None, retire=True):
+        raise ValueError("Cette personne n'a pas de photo de profil.")
     relever_bientot()
 
 
@@ -498,7 +539,12 @@ def _prendre(envoi, nom):
     with tempfile.TemporaryDirectory() as dossier:
         brut = _telecharger(envoi, dossier)
         try:
-            if envoi.get("ligne"):
+            if envoi.get("ligne") == VISAGE:
+                fichier = "visage-" + envoi["id"] + ".jpg"
+                _preparer(convertir, brut, _photos_dir(), fichier)
+                _changer_visage(nom, {"nom": nom, "path": "static/photos/" + fichier,
+                                      "id": envoi["id"], "pid": envoi["pid"]}, recu=True)
+            elif envoi.get("ligne"):
                 with open(brut, "rb") as fichier:
                     voix_famille.enregistrer_prise(nom, envoi["ligne"], fichier.read())
                 update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], recu=True, ligne=envoi["ligne"]))
@@ -571,7 +617,7 @@ def relever():
                         videos.append(envoi)
                     elif _prendre(envoi, noms[envoi["pid"]]):
                         nouvelles += 1
-                        photos += envoi["genre"] == "photo"
+                        photos += envoi["genre"] == "photo" and not envoi.get("ligne")
                 except Exception as exc:  # noqa: BLE001 - un envoi en échec ne bloque pas les autres
                     soucis.append(str(exc))
             _lancer_videos(videos, noms)

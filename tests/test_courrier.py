@@ -384,3 +384,40 @@ def test_une_phrase_pretee_ne_touche_pas_aux_autres(cloud, tmp_path):
 def test_cle_absente_sur_cloudflare(cloud):
     cloud.panne = urllib.error.HTTPError("u", 503, "", {}, None)
     assert "PC_CLE" in courrier.relever()[1]
+
+
+def test_la_photo_de_profil_remplace_celle_de_l_album(cloud, tmp_path):
+    from blueprints.famille import proches as visages
+
+    assert visages(storage.load_db())[0]["photo"] == "/static/photos/a.jpg"
+    cloud.envoyer(_id(1), _jpeg(), genre="photo", ligne="visage")
+    assert courrier.relever()[0]
+    db = storage.load_db()
+    premiere = tmp_path / "static/photos" / "visage-{}.jpg".format(_id(1))
+    assert premiere.exists() and visages(db)[0]["photo"].endswith(premiere.name)
+    assert courrier.recues(db) == [] and len(db["photo"]) == 1       # ni lettre, ni photo d'album
+    assert cloud.etats[_id(1)]["recu"] and cloud.etats[_id(1)]["ligne"] == "visage"
+
+    cloud.envoyer(_id(2), _jpeg(), genre="photo", ligne="visage")
+    courrier.relever()
+    assert not premiere.exists() and visages(storage.load_db())[0]["photo"].endswith(_id(2) + ".jpg")
+
+    client = _client()
+    assert "visage-{}.jpg".format(_id(2)) in client.get("/admin/courrier").data.decode()
+    client.post("/admin/courrier/proche/{}/visage".format(PID))
+    courrier.relever()
+    assert visages(storage.load_db())[0]["photo"] == "/static/photos/a.jpg"
+    assert cloud.etats[_id(2)]["retire"] and not list((tmp_path / "static/photos").glob("visage-*"))
+
+
+def test_une_photo_de_profil_suffit_pour_etre_dans_ma_famille(cloud):
+    from blueprints.famille import proches as visages
+
+    courrier.ajouter_proche("Léo")
+    pid = next(p["pid"] for p in courrier.proches(storage.load_db()) if p["nom"] == "Léo")
+    assert [v["nom"] for v in visages(storage.load_db())] == ["Mamie"]
+    cloud.envoyer(_id(3), _jpeg(), pid=pid, genre="photo", ligne="visage")
+    cloud.envoyer(_id(4), b"rien", genre="photo", ligne="visage")
+    courrier.relever()
+    assert [v["nom"] for v in visages(storage.load_db())] == ["Léo", "Mamie"]
+    assert cloud.etats[_id(4)]["illisible"] and cloud.etats[_id(4)]["ligne"] == "visage"

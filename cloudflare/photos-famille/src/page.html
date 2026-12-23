@@ -26,7 +26,7 @@
   h1 { margin: 0; font-size: 1.75rem; font-weight: 900; line-height: 1.2; }
   h2 { margin: 36px 0 12px; font-size: 1.25rem; font-weight: 900; }
   main { max-width: 560px; margin: 0 auto; padding: 24px 16px calc(40px + env(safe-area-inset-bottom)); }
-  button, .choisir { font: inherit; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+  button, .choisir, .second { font: inherit; font-weight: 900; cursor: pointer; touch-action: manipulation; }
   .choisir, .envoyer, .second {
     display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 72px;
     padding: 14px 20px; border: 0; border-radius: 20px; font-size: 1.35rem; text-align: center;
@@ -91,6 +91,14 @@
   .envoyees small { color: var(--doux); font-size: 1rem; }
   .aimee { background: #ffe4ec !important; }
   .aimee strong { color: var(--rose-fort); font-size: 1.2rem; }
+  .portrait { display: block; margin: 0 auto 10px; padding: 0; border: 0; background: none; color: var(--encre); font-size: 1rem; text-decoration: underline; }
+  .portrait span {
+    display: grid; place-items: center; width: 104px; height: 104px; margin: 0 auto 6px; border: 5px solid var(--blanc);
+    border-radius: 50%; overflow: hidden; background: var(--rose); font-size: 2.6rem;
+  }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; }
+  .cadre { display: block; width: min(260px, 70vw, 32vh); height: auto; aspect-ratio: 1; margin: 14px auto 0; border: 6px solid var(--blanc); border-radius: 50%; background: var(--rose); touch-action: none; cursor: grab; }
+  .zoom { width: 100%; height: 44px; margin: 8px 0 0; accent-color: var(--rose-fort); }
   .profils { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 16px; background: var(--fond); }
   .profils button {
     min-height: 48px; padding: 8px 18px; border: 0; border-radius: 24px; background: var(--blanc); color: var(--rose-fort);
@@ -125,7 +133,10 @@
 </style>
 </head>
 <body>
-<header><h1 id="bonjour">Pour Manon</h1></header>
+<header>
+  <button type="button" class="portrait" id="portrait" hidden><span id="portrait-image"></span><b id="portrait-texte"></b></button>
+  <h1 id="bonjour">Pour Manon</h1>
+</header>
 <nav class="profils" id="profils" aria-label="Qui envoie ?" hidden></nav>
 <main>
   <section id="envoi">
@@ -158,6 +169,18 @@
     <p class="aide">Ce lien est personnel : ce que tu envoies ici arrive chez Manon avec ton prénom.</p>
   </div>
 </main>
+
+<dialog id="visage" aria-labelledby="visage-titre">
+  <h2 id="visage-titre" tabindex="-1" autofocus>Ta photo de profil</h2>
+  <p class="aide" id="visage-aide"></p>
+  <canvas class="cadre" id="cadre" width="600" height="600" aria-label="Ta photo, à cadrer" hidden></canvas>
+  <input type="range" class="zoom" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="Agrandir le visage" hidden>
+  <p class="message" id="visage-message" role="status"></p>
+  <button type="button" class="envoyer" id="visage-ok" hidden>Garder cette photo</button>
+  <input type="file" id="visage-fichier" class="cache" accept="image/*">
+  <label class="second" for="visage-fichier" id="visage-choisir">Choisir une photo</label>
+  <button type="button" class="lien" id="visage-fermer">Fermer</button>
+</dialog>
 
 <dialog id="ajout" aria-labelledby="ajout-titre">
   <h2 id="ajout-titre" tabindex="-1" autofocus>Ajouter une personne</h2>
@@ -714,6 +737,126 @@
     if (complet) retenir("manon_avec", avec);
   }
 
+  /* ---- Photo de profil : le visage dans les bulles de Manon ---- */
+  var portrait = null;          // { id, etat } de la photo envoyée
+  var cadrage = null;           // { image, w, h, x, y } : le centre du cadre, en pixels de la photo
+  var doigts = {}, ecart = 0;
+
+  function dessinerPortrait() {
+    var rond = $("portrait-image"), id = portrait && portrait.etat !== "illisible" ? portrait.id : "";
+    if (rond.getAttribute("data-id") !== id) {
+      rond.setAttribute("data-id", id);
+      rond.textContent = id ? "" : "📷";
+      if (id) {
+        var img = document.createElement("img");
+        img.alt = ""; img.src = base + "/visage?" + id;
+        rond.appendChild(img);
+      }
+    }
+    $("portrait-texte").textContent = id ? "Changer ma photo" : "Mettre ma photo";
+    $("portrait").hidden = false;
+  }
+
+  function coteCadre() { return Math.min(cadrage.w, cadrage.h) / Number($("zoom").value); }
+
+  function dessinerCadre(toile) {
+    var cote = coteCadre(), demi = cote / 2, g = toile.getContext("2d");
+    cadrage.x = Math.min(cadrage.w - demi, Math.max(demi, cadrage.x));
+    cadrage.y = Math.min(cadrage.h - demi, Math.max(demi, cadrage.y));
+    g.imageSmoothingQuality = "high";
+    g.fillStyle = "#fff"; g.fillRect(0, 0, toile.width, toile.height);
+    g.drawImage(cadrage.image, cadrage.x - demi, cadrage.y - demi, cote, cote, 0, 0, toile.width, toile.height);
+  }
+
+  function montrerCadre(image) {
+    if (cadrage) URL.revokeObjectURL(cadrage.image.src);
+    cadrage = image ? { image: image, w: image.naturalWidth, h: image.naturalHeight } : null;
+    $("cadre").hidden = $("zoom").hidden = $("visage-ok").hidden = !image;
+    $("visage-choisir").textContent = image ? "Choisir une autre photo" : "Choisir une photo";
+    $("visage-aide").textContent = image
+      ? "Fais glisser la photo pour mettre ton visage au milieu. Agrandis-la avec la barre."
+      : "Manon verra ton visage dans une bulle, dans Ma famille et quand tu lui écris.";
+    if (!image) return;
+    $("zoom").value = 1;
+    cadrage.x = cadrage.w / 2;
+    cadrage.y = cadrage.h * 0.4;       // les visages sont plutôt dans le haut des photos
+    dessinerCadre($("cadre"));
+  }
+
+  $("portrait").addEventListener("click", function () {
+    $("visage-message").textContent = portrait && portrait.etat === "illisible" ? "Ta photo n'a pas pu s'ouvrir chez Manon. Choisis-en une autre." : "";
+    montrerCadre(null);
+    ouvrirBoite($("visage"));
+  });
+  $("visage-fermer").addEventListener("click", function () { fermerBoite($("visage")); });
+  $("visage").addEventListener("close", function () { montrerCadre(null); });
+
+  $("visage-fichier").addEventListener("change", function () {
+    var fichier = this.files[0], image = new Image();
+    this.value = "";
+    if (!fichier) return;
+    $("visage-message").textContent = "";
+    image.onload = function () { montrerCadre(image); };
+    image.onerror = function () {
+      URL.revokeObjectURL(image.src);
+      $("visage-message").textContent = "Ton téléphone n'arrive pas à ouvrir cette photo. Choisis-en une autre.";
+    };
+    image.src = URL.createObjectURL(fichier);
+  });
+
+  $("zoom").addEventListener("input", function () { if (cadrage) dessinerCadre($("cadre")); });
+
+  /* Un doigt déplace la photo, deux doigts l'agrandissent. */
+  function distance() {
+    var d = Object.keys(doigts).map(function (n) { return doigts[n]; });
+    return d.length === 2 ? Math.hypot(d[0].x - d[1].x, d[0].y - d[1].y) : 0;
+  }
+  function lever(e) { delete doigts[e.pointerId]; ecart = distance(); }
+  $("cadre").addEventListener("pointerdown", function (e) {
+    this.setPointerCapture(e.pointerId);
+    doigts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    ecart = distance();
+  });
+  $("cadre").addEventListener("pointermove", function (e) {
+    var avant = doigts[e.pointerId];
+    if (!avant || !cadrage) return;
+    doigts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var maintenant = distance();
+    if (maintenant && ecart) {
+      $("zoom").value = Number($("zoom").value) * maintenant / ecart;
+      ecart = maintenant;
+    } else {
+      var pas = coteCadre() / this.clientWidth;
+      cadrage.x -= (e.clientX - avant.x) * pas;
+      cadrage.y -= (e.clientY - avant.y) * pas;
+    }
+    dessinerCadre(this);
+  });
+  $("cadre").addEventListener("pointerup", lever);
+  $("cadre").addEventListener("pointercancel", lever);
+
+  $("visage-ok").addEventListener("click", function () {
+    var ok = this, mot = $("visage-message"), toile = document.createElement("canvas");
+    toile.width = toile.height = Math.round(Math.min(1000, Math.max(300, coteCadre())));
+    dessinerCadre(toile);
+    ok.disabled = true;
+    mot.textContent = "Envoi en cours…";
+    toile.toBlob(function (image) {
+      var c = { fichier: image, id: nouvelId() };
+      garderAllume(function () {
+        return insister(function () {
+          return appeler("PUT", "/envois/" + c.id, image, { "Content-Type": "image/jpeg", "X-Ligne": "visage" });
+        });
+      }).then(function () {
+        portrait = { id: c.id, etat: "envoye" };
+        dessinerPortrait();
+        fermerBoite($("visage"));
+        dire("C'est ta nouvelle photo ! Manon la verra dans une minute ou deux, si son ordinateur est allumé.");
+      }, function (err) { mot.textContent = (err.message || "La connexion a coupé.") + " Réessaie."; })
+        .then(function () { ok.disabled = false; });
+    }, "image/jpeg", 0.9);
+  });
+
   /* ---- Garder la page sur l'écran d'accueil ---- */
   var PARTAGER = "@partager";   // remplacé par le dessin du bouton Partager
   var agent = navigator.userAgent;
@@ -800,7 +943,7 @@
     if (dejaPropose || !(iphone || android) || dejaInstallee() || vu === "jamais" || vu === jour) return;
     dejaPropose = true;
     setTimeout(function () {
-      if (occupe() || $("ajout").open) return;
+      if (occupe() || document.querySelector("dialog[open]")) return;
       memoire(jour);
       ouvrirAccueil(true);
     }, 1500);
@@ -867,6 +1010,7 @@
       $("bonjour").textContent = "Bonjour " + data.nom + " !";
       if (prenom !== data.nom) { prenom = data.nom; ajouterProfil(moi, prenom); reprendreProfils(); }
       prises = data.prises || {};
+      if (!$("visage").open) { portrait = data.visage; dessinerPortrait(); }
       dessinerPhrases();
       proposerAccueil();
       var cle = JSON.stringify(data.envois);

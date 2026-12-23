@@ -223,3 +223,26 @@ test("l'icône de l'écran d'accueil retient les autres profils", async () => {
   assert.equal(deux.scope, "/p/");         // changer de profil reste dans l'app
   assert.equal((await appel("GET", `/p/${JETON}?avec=${AUTRE}`)).status, 200);
 });
+
+test("la photo de profil : une seule, que le PC vient chercher", async () => {
+  const UN = id(1), DEUX = id(2);
+  const visage = { "Content-Type": "image/jpeg", "X-Ligne": "visage" };
+  const lireEtat = async () => (await appel("GET", `/p/${JETON}/etat`)).json();
+  assert.equal((await lireEtat()).visage, null);
+  assert.equal((await appel("GET", `/p/${JETON}/visage`)).status, 404);
+  assert.equal((await appel("PUT", `/p/${JETON}/envois/${UN}`, "son", { ...visage, "Content-Type": "audio/mp4" })).status, 400);
+  assert.equal((await appel("PUT", `/p/${JETON}/envois/${UN}`, "un", visage)).status, 201);
+  assert.equal((await appel("PUT", `/p/${JETON}/envois/${DEUX}`, "deux", visage)).status, 201);
+
+  const { envois } = await (await pc("GET", "attente")).json();
+  assert.deepEqual(envois.map((e) => [e.id, e.genre, e.ligne]), [[DEUX, "photo", "visage"]]);
+  assert.equal(await (await appel("GET", `/p/${JETON}/visage`)).text(), "deux");
+  assert.equal((await appel("GET", `/p/${AUTRE}/visage`)).status, 404);
+
+  await pc("POST", "etats", [{ id: DEUX, pid: PID, ligne: "visage", recu: true }]);
+  const apres = await lireEtat();
+  assert.deepEqual([apres.visage.etat, apres.envois, apres.prises], ["recu", [], {}]);
+  await pc("POST", "etats", [{ id: DEUX, pid: PID, ligne: "visage", retire: true }]);
+  assert.equal((await lireEtat()).visage, null);
+  assert.equal((await appel("GET", `/p/${JETON}/visage`)).status, 404);
+});

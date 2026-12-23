@@ -25,7 +25,8 @@ def test_un_visage_par_personne(base):
 
     liste = proches(load_db())
     assert [p["nom"] for p in liste] == ["Mamie", "Papa", "Tata"]
-    assert liste[0]["photo"] == "/static/photos/a.jpg"
+    assert liste[0]["photo"] == "/static/photos/b.jpg"   # seule sur la photo, plutôt qu'avec Papa
+    assert liste[1]["photo"] == "/static/photos/a.jpg"
     assert liste[2]["photo"] == ""          # chemin refusé : initiale à la place
     assert all(p["coucou"] == "" for p in liste)
 
