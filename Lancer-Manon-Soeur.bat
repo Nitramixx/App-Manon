@@ -23,8 +23,9 @@ if errorlevel 1 (
 
 echo [2/4] Modules...
 python -m pip install Flask Pillow Werkzeug python-dotenv >nul 2>&1
-:: A part : si ce module manque, l'app marche quand meme (photos d'iPhone en attente).
+:: A part : si l'un de ces modules manque, l'app marche quand meme (photos d'iPhone, videos et vocaux en attente).
 python -m pip install pillow-heif >nul 2>&1
+python -m pip install imageio-ffmpeg >nul 2>&1
 
 echo [3/4] Liberation port 5000 + serveur...
 for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":5000" ^| findstr "LISTENING"') do (

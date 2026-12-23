@@ -1,8 +1,8 @@
 {% extends 'admin_base.html' %}
-{% block title %}Photos des proches{% endblock %}
-{% block heading %}Photos des proches{% endblock %}
+{% block title %}Courrier des proches{% endblock %}
+{% block heading %}Courrier des proches{% endblock %}
 {% block content %}
-<p class="muted">Chaque proche a son lien. Ses photos arrivent dans l'album « Reçues », et Manon les voit à l'accueil. Le cœur qu'elle donne s'affiche sur le téléphone de la personne.</p>
+<p class="muted">Chaque proche a son lien pour envoyer photos, vidéos et vocaux. Manon les reçoit à l'accueil. Photos et vidéos vont dans l'album « Reçues » ; un vocal déjà écouté se réécoute en touchant le visage de la personne dans Ma famille. Le cœur qu'elle donne s'affiche sur le téléphone de la personne.</p>
 
 {% if manque %}
 <p class="flash error">
@@ -15,10 +15,16 @@
 {% if not heic_ok %}
 <p class="flash error">Les photos d'iPhone au format HEIC attendent : il manque le module <code>pillow-heif</code>. Relance l'app avec internet, le lanceur l'installe.</p>
 {% endif %}
+{% if not ffmpeg_ok %}
+<p class="flash error">Les vidéos et les vocaux attendent : il manque le module <code>imageio-ffmpeg</code>. Relance l'app avec internet, le lanceur l'installe.</p>
+{% endif %}
+{% if etat.erreur_video %}
+<p class="flash error">Une vidéo n'est pas passée ({{ etat.erreur_video }}). L'app réessaiera dans une demi-heure.</p>
+{% endif %}
 
 {% if not manque %}
 <form method="post" action="{{ url_for('courrier.relever') }}" class="admin-form">
-    <p>Dernier passage : <strong>{{ etat.dernier or 'pas encore' }}</strong>. L'app regarde toutes les minutes.</p>
+    <p>Dernier passage : <strong>{{ etat.dernier or 'pas encore' }}</strong>. L'app regarde toutes les minutes.{% if etat.videos %} Une vidéo se prépare en ce moment.{% endif %}</p>
     <button type="submit" class="btn">Regarder maintenant</button>
 </form>
 {% endif %}
@@ -39,7 +45,7 @@
     <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='lien') }}" data-confirmer="L'ancien lien de {{ proche.nom }} ne marchera plus.">
         <button type="submit" class="btn">Changer le lien</button>
     </form>
-    <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='retirer') }}" data-confirmer="{{ proche.nom }} ne pourra plus envoyer de photos.">
+    <form method="post" action="{{ url_for('courrier.changer_proche', pid=proche.pid, quoi='retirer') }}" data-confirmer="{{ proche.nom }} ne pourra plus rien envoyer.">
         <button type="submit" class="btn">Couper</button>
     </form>
 </div>
@@ -53,18 +59,24 @@
     <datalist id="idees">{% for nom in idees %}<option value="{{ nom }}">{% endfor %}</datalist>
     <button type="submit" class="btn primary">Créer son lien</button>
 </form>
-<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne.</p>
+<p class="muted">Écris le prénom comme dans Personnes : la bulle prendra le visage de cette personne. Avec son lien, elle peut aussi enregistrer « C'est Mamie ! » et « Coucou Manon ! », que l'app dira avec sa voix.</p>
 
-<h2>Photos reçues ({{ photos|length }})</h2>
+<h2>Reçus ({{ lettres|length }})</h2>
 <div class="courrier-recues">
-    {% for photo in photos %}
+    {% for lettre in lettres %}
     <figure>
-        <img src="{{ photo.src }}" alt="Photo de {{ photo.envoi.de }}" loading="lazy">
+        {% if lettre.genre == 'video' %}
+        <video src="{{ lettre.src }}" controls preload="metadata"></video>
+        {% elif lettre.genre == 'vocal' %}
+        <audio src="{{ lettre.src }}" controls preload="none"></audio>
+        {% else %}
+        <img src="{{ lettre.src }}" alt="Photo de {{ lettre.envoi.de }}" loading="lazy">
+        {% endif %}
         <figcaption>
-            <strong>{{ photo.envoi.de }}</strong>
-            <span class="muted">{{ photo.date[:10] }}{% if photo.envoi.coeur %} · ❤️{% elif photo.envoi.vu %} · vue{% endif %}</span>
+            <strong>{{ lettre.envoi.de }}</strong>
+            <span class="muted">{{ lettre.date[:10] }}{% if lettre.envoi.coeur %} · ❤️{% elif lettre.envoi.vu %} · {{ 'écouté' if lettre.genre == 'vocal' else 'vue' }}{% endif %}</span>
         </figcaption>
-        <form method="post" action="{{ url_for('courrier.retirer', photo_id=photo.id) }}" data-confirmer="La photo sera effacée du PC et de Cloudflare.">
+        <form method="post" action="{{ url_for('courrier.retirer', envoi_id=lettre.envoi.id) }}" data-confirmer="Cet envoi sera effacé du PC et de Cloudflare.">
             <button type="submit" class="btn">Retirer</button>
         </form>
     </figure>

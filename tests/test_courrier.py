@@ -1,15 +1,17 @@
-"""Les photos des proches : du faux Cloudflare jusqu'à l'album, et le cœur en retour."""
+"""Le courrier des proches : du faux Cloudflare jusqu'à Manon, et le cœur en retour."""
 
 import hashlib
 import io
 import json
+import subprocess
 import threading
 import urllib.error
+import wave
 
 import pytest
 from PIL import Image
 
-from services import courrier, storage
+from services import conversion, courrier, storage, voix_famille
 
 PID = "abc123def456"
 
@@ -31,9 +33,9 @@ class FauxCloudflare:
     def __init__(self):
         self.photos, self.etats, self.proches, self.panne = {}, {}, None, None
 
-    def envoyer(self, envoi_id, data, pid=PID, type_="image/jpeg", date=1000):
+    def envoyer(self, envoi_id, data, pid=PID, type_="image/jpeg", date=1000, **plus):
         self.photos[envoi_id] = {"id": envoi_id, "pid": pid, "type": type_,
-                                 "taille": len(data), "date": date, "data": data}
+                                 "taille": len(data), "date": date, "data": data, **plus}
 
     def __call__(self, methode, chemin, donnees=None, timeout=30):
         if self.panne:
@@ -67,7 +69,8 @@ def cloud(tmp_path, monkeypatch):
     monkeypatch.setenv("MANON_PERSONNES_AUDIO", str(tmp_path / "audio"))
     monkeypatch.setenv("FAMILLE_URL", "https://photos.example")
     monkeypatch.setenv("FAMILLE_CLE", "k" * 40)
-    monkeypatch.setattr(courrier, "_etat", {"dernier": None, "erreur": ""})
+    monkeypatch.setattr(courrier, "_etat", {"dernier": None, "erreur": "", "erreur_video": "", "videos": 0})
+    monkeypatch.setattr(courrier, "_videos_en_pause", {})
     faux = FauxCloudflare()
     monkeypatch.setattr(courrier, "_appel", faux)
     return faux
@@ -82,7 +85,7 @@ def test_une_photo_arrive_dans_l_album(cloud, tmp_path):
     exif = Image.Exif()
     exif[0x0112] = 6  # téléphone tenu droit : l'image est couchée dans le fichier
     cloud.envoyer(_id(1), _jpeg(exif=exif))
-    assert courrier.relever() == (True, "1 nouvelle(s) photo(s).")
+    assert courrier.relever() == (True, "1 nouveauté.")
 
     db = storage.load_db()
     photo = db["photo"][0]
@@ -151,7 +154,7 @@ def test_lien_coupe_la_photo_n_arrive_pas(cloud):
 def test_panne_puis_retour_du_reseau(cloud):
     cloud.envoyer(_id(1), _jpeg())
     courrier.relever()
-    photo_id = courrier.recues(storage.load_db())[0]["id"]
+    photo_id = courrier.recues(storage.load_db())[0]["envoi"]["id"]
     cloud.panne = urllib.error.URLError("hors ligne")
     client = _client()
     assert client.post("/api/courrier/{}/vu".format(photo_id)).status_code == 200
@@ -169,13 +172,14 @@ def test_lettres_dans_l_ordre_et_bulle(cloud):
     client = _client()
     lettre = client.get("/api/courrier").get_json()["lettre"]
     assert lettre["voix"]["text"] == "Mamie t'a envoyé une photo !"
+    assert lettre["genre"] == "photo"
     assert lettre["visage"] == "/static/photos/a.jpg"
     premiere = courrier.non_vues(storage.load_db())[0]
-    assert premiere["envoi"]["date"] == 1000 and lettre["id"] == premiere["id"]
+    assert premiere["envoi"]["date"] == 1000 and lettre["id"] == premiere["envoi"]["id"]
     page = client.get(lettre["url"]).data.decode("utf-8")
     assert 'id="courrier-coeur"' in page and "courrier-suite" in page
     for photo in courrier.recues(storage.load_db()):
-        client.post("/api/courrier/{}/vu".format(photo["id"]))
+        client.post("/api/courrier/{}/vu".format(photo["envoi"]["id"]))
     assert client.get("/api/courrier").get_json()["lettre"] is None
 
 
@@ -204,8 +208,8 @@ def test_retirer_une_photo(cloud, tmp_path):
     courrier.relever()
     photo = courrier.recues(storage.load_db())[0]
     client = _client()
-    assert client.post("/admin/courrier/photo/7/retirer").status_code == 404   # pas une photo reçue
-    assert client.post("/admin/courrier/photo/{}/retirer".format(photo["id"])).status_code == 302
+    assert client.post("/admin/courrier/envoi/7/retirer").status_code == 404   # pas une photo reçue
+    assert client.post("/admin/courrier/envoi/{}/retirer".format(photo["envoi"]["id"])).status_code == 302
     courrier.relever()
     assert not (tmp_path / "static" / "photos" / photo["title"]).exists()
     assert cloud.etats[_id(1)]["retire"] is True
@@ -250,3 +254,132 @@ def test_toutes_les_sauvegardes_de_app_sont_protegees():
         if isinstance(noeud, ast.FunctionDef) and noeud.decorator_list:
             if "save_data(" in ast.get_source_segment(source, noeud):
                 assert "exclusif" in [ast.unparse(d) for d in noeud.decorator_list], noeud.name
+
+
+# ---------- Vidéos et vocaux ----------
+
+avec_ffmpeg = pytest.mark.skipif(not voix_famille.ffmpeg_exe(), reason="ffmpeg absent")
+
+
+def _media(tmp_path, nom, *arguments):
+    """Un vrai fichier fabriqué par ffmpeg, comme un téléphone l'enverrait."""
+    chemin = tmp_path / nom
+    subprocess.run([voix_famille.ffmpeg_exe(), "-y", "-loglevel", "error", *arguments, str(chemin)], check=True)
+    return chemin.read_bytes()
+
+
+def _son(tmp_path, nom="vocal.webm", duree=2):
+    return _media(tmp_path, nom, "-f", "lavfi", "-i", "sine=440:duration={}".format(duree))
+
+
+def _film(tmp_path, nom, taille, *codec):
+    return _media(tmp_path, nom, "-f", "lavfi", "-i", "testsrc=size={}:rate=10:duration=1".format(taille),
+                  "-f", "lavfi", "-i", "sine=440:duration=1", *codec)
+
+
+def _relever_tout():
+    resultat = courrier.relever()
+    for fil in threading.enumerate():
+        if fil.name == "courrier-videos":
+            fil.join(60)
+    courrier.relever()
+    return resultat
+
+
+@avec_ffmpeg
+def test_un_vocal_arrive_s_ecoute_et_se_reecoute(cloud, tmp_path):
+    cloud.envoyer(_id(1), _son(tmp_path), type_="audio/webm", genre="vocal")
+    assert courrier.relever() == (True, "1 nouveauté.")
+    db = storage.load_db()
+    vocal = db["courrier"]["vocaux"][0]
+    assert 1.8 < vocal["duree"] < 2.3
+    assert (tmp_path / vocal["path"]).stat().st_size > 1000
+    assert len(db["photo"]) == 1                                  # rien dans les albums
+
+    client = _client()
+    lettre = client.get("/api/courrier").get_json()["lettre"]
+    assert lettre["genre"] == "vocal" and lettre["voix"]["text"] == "Mamie t'a envoyé un message !"
+    page = client.get(lettre["url"]).data.decode("utf-8")
+    assert "courrier-vocal" in page and "/" + vocal["path"] in page
+    assert client.get("/api/famille").get_json()[0]["message"] is None      # pas encore écouté
+    client.post("/api/courrier/{}/vu".format(_id(1)))
+    client.post("/api/courrier/{}/coeur".format(_id(1)))
+    assert client.get("/api/famille").get_json()[0]["message"]["url"] == "/" + vocal["path"]
+    courrier.relever()
+    assert cloud.etats[_id(1)]["coeur"] is True
+    assert client.post("/admin/courrier/envoi/{}/retirer".format(_id(1))).status_code == 302
+    assert not (tmp_path / vocal["path"]).exists()
+    assert storage.load_db()["courrier"]["vocaux"] == []
+
+
+@avec_ffmpeg
+def test_une_video_arrive_dans_l_album(cloud, tmp_path):
+    cloud.envoyer(_id(1), _film(tmp_path, "a.mov", "2560x1440", "-c:v", "libx264", "-pix_fmt", "yuv420p"),
+                  type_="video/quicktime", genre="video")
+    cloud.envoyer(_id(2), b"pas une video", type_="video/mp4", genre="video")
+    _relever_tout()
+    db = storage.load_db()
+    assert len(db["video"]) == 1 and db["video"][0]["tags"] == ["Reçues"]
+    assert "1920x1080" in conversion._decrire(str(tmp_path / db["video"][0]["path"]))
+    assert (tmp_path / "static" / "uploads" / "themes" / "famille-videos.jpg").exists()
+    assert cloud.etats[_id(1)]["recu"] is True and cloud.etats[_id(2)]["illisible"] is True
+    client = _client()
+    lettre = client.get("/api/courrier").get_json()["lettre"]
+    assert lettre["voix"]["text"] == "Mamie t'a envoyé une vidéo !"
+    assert "<video" in client.get(lettre["url"]).data.decode("utf-8")
+    from app import get_themes_for_category
+    assert get_themes_for_category(db, "video") == [{"name": "Reçues", "img": "famille-videos.jpg"}]
+    assert client.get("/admin/courrier").status_code == 200
+
+
+@avec_ffmpeg
+def test_video_deja_lisible_seulement_recopiee(tmp_path, monkeypatch):
+    source = tmp_path / "b.mp4"
+    source.write_bytes(_film(tmp_path, "a.mp4", "640x360", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                             "-metadata", "location=+48.85+002.35/"))
+    appels, vrai = [], conversion._ffmpeg
+    monkeypatch.setattr(conversion, "_ffmpeg", lambda a, t: appels.append(a) or vrai(a, t))
+    conversion.video(str(source), str(tmp_path / "c.tmp"))
+    assert len(appels) == 2 and "copy" in appels[1]
+    assert "location" not in vrai(["-i", str(tmp_path / "c.tmp")], 30).stderr
+
+
+def test_sans_ffmpeg_tout_attend(cloud, monkeypatch):
+    monkeypatch.setattr(conversion, "ffmpeg_exe", lambda: "")
+    monkeypatch.setattr(voix_famille, "ffmpeg_exe", lambda: "")
+    cloud.envoyer(_id(1), b"x" * 50, type_="audio/mp4", genre="vocal")
+    cloud.envoyer(_id(2), b"x" * 50, type_="audio/mp4", genre="vocal", ligne="coucou")
+    cloud.envoyer(_id(3), b"x" * 50, type_="video/mp4", genre="video")
+    ok, message = _relever_tout()
+    assert not ok and message.count("ffmpeg") == 1
+    assert "ffmpeg" in courrier.etat()["erreur_video"]
+    assert len(cloud.photos) == 3 and cloud.etats == {}
+    assert courrier._videos_en_pause                              # pas de nouvel essai à chaque minute
+
+
+@avec_ffmpeg
+def test_une_phrase_pretee_ne_touche_pas_aux_autres(cloud, tmp_path):
+    flux = io.BytesIO()
+    with wave.open(flux, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(8000)
+        handle.writeframes(b"\x00\x10" * 4000)
+    voix_famille.importer("Mamie", [{"name": n, "mtime": i, "data": flux.getvalue()}
+                                    for i, n in enumerate(["a.wav", "b.wav"])])
+    cloud.envoyer(_id(1), _son(tmp_path, "c.m4a", 1), type_="audio/mp4", genre="vocal", ligne="coucou")
+    silence = _media(tmp_path, "s.m4a", "-f", "lavfi", "-i", "anullsrc", "-t", "1")
+    cloud.envoyer(_id(2), silence, type_="audio/mp4", genre="vocal", ligne="prenom")
+    courrier.relever()
+    assert [p["id"] for p in voix_famille.prises_de("Mamie")] == ["prenom", "bravo", "coucou"]
+    assert voix_famille.compte_rendu("Mamie")["ranges"] == 2
+    assert cloud.etats[_id(1)]["recu"] and cloud.etats[_id(2)]["illisible"]
+    assert _client().get("/api/courrier").get_json()["lettre"] is None       # ce n'est pas une lettre
+    # Un nouvel import plus court garde le reste.
+    voix_famille.importer("Mamie", [{"name": "d.wav", "mtime": 1, "data": flux.getvalue()}])
+    assert len(voix_famille.prises_de("Mamie")) == 3
+
+
+def test_cle_absente_sur_cloudflare(cloud):
+    cloud.panne = urllib.error.HTTPError("u", 503, "", {}, None)
+    assert "PC_CLE" in courrier.relever()[1]

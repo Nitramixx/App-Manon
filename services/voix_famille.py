@@ -54,8 +54,20 @@ LIGNES = (
     ("menu_jeux", "Jeux"),
 )
 
+# Phrases qu'un proche enregistre une par une depuis son lien (services/courrier.py).
+# « coucou » reste hors de LIGNES : l'ajouter décalerait l'import par ordre d'arrivée.
+LIGNES_DU_LIEN = {"prenom": "C'est {prenom}.", "coucou": "Coucou Manon !"}
+
+# Coupe les blancs avant et après la voix, et met tout le monde au même volume.
+_BLANC = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1"
+FILTRE_PRISE = "{0},areverse,{0},areverse,loudnorm=I=-16:TP=-1.5:LRA=11".format(_BLANC)
+
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".opus", ".webm", ".aac", ".mpeg", ".mpga"}
 MAX_OCTETS = 12 * 1024 * 1024
+
+
+class PriseInutilisable(ValueError):
+    """On n'entend rien dans cet enregistrement."""
 
 
 def lignes_pour(prenom):
@@ -126,7 +138,8 @@ def prises_de(prenom):
     except ValueError:
         return []
     prises = []
-    for ligne in lignes_pour(prenom):
+    coucou = {"id": "coucou", "text": LIGNES_DU_LIEN["coucou"]}
+    for ligne in lignes_pour(prenom) + [coucou]:
         item = items.get(ligne["id"]) if isinstance(items.get(ligne["id"]), dict) else None
         url = ""
         if item and item.get("file"):
@@ -150,7 +163,7 @@ def compte_rendu(prenom):
     manifest = _lire_manifest(prenom) or {}
     items = manifest.get("items") if isinstance(manifest.get("items"), dict) else {}
     return {
-        "ranges": len(items),
+        "ranges": sum(1 for ligne_id, _texte in LIGNES if ligne_id in items),
         "total": len(LIGNES),
         "erreurs": manifest.get("erreurs") if isinstance(manifest.get("erreurs"), list) else [],
         "en_trop": manifest.get("en_trop") if isinstance(manifest.get("en_trop"), list) else [],
@@ -227,7 +240,7 @@ def ffmpeg_exe():
         return ""
 
 
-def convertir_en_wav(name, data):
+def convertir_en_wav(name, data, filtre=None):
     if not isinstance(data, (bytes, bytearray)) or len(data) < 16:
         raise ValueError("Fichier vide.")
     if len(data) > MAX_OCTETS:
@@ -238,7 +251,7 @@ def convertir_en_wav(name, data):
         exe = ffmpeg_exe()
         if not exe:
             raise ValueError("Ce vocal n'est pas un WAV, et aucun outil de conversion n'est installé.")
-        audio = _ffmpeg_vers_wav(exe, name, bytes(data))
+        audio = _ffmpeg_vers_wav(exe, name, bytes(data), filtre)
     try:
         with wave.open(io.BytesIO(audio), "rb") as handle:
             rate = handle.getframerate() or 1
@@ -252,7 +265,7 @@ def convertir_en_wav(name, data):
     return audio
 
 
-def _ffmpeg_vers_wav(exe, name, data):
+def _ffmpeg_vers_wav(exe, name, data, filtre=None):
     suffix = _extension(name) or ".bin"
     with tempfile.TemporaryDirectory() as tmp:
         source = os.path.join(tmp, "vocal" + suffix)
@@ -260,7 +273,8 @@ def _ffmpeg_vers_wav(exe, name, data):
         with open(source, "wb") as handle:
             handle.write(data)
         proc = subprocess.run(
-            [exe, "-y", "-i", source, "-ac", "1", "-ar", "22050", dest],
+            [exe, "-nostdin", "-y", "-i", source] + (["-af", filtre] if filtre else [])
+            + ["-ac", "1", "-ar", "22050", dest],
             capture_output=True,
             timeout=60,
         )
@@ -297,7 +311,9 @@ def _ranger(prenom, fichiers):
     lignes = lignes_pour(prenom)
     dossier, slug = _dossier(prenom)
     os.makedirs(dossier, exist_ok=True)
-    items = {}
+    # Un envoi incomplet ne doit pas effacer les phrases déjà enregistrées.
+    items = _items(prenom)
+    ranges = 0
     erreurs = []
     en_trop = []
     for index, fichier in enumerate(fichiers):
@@ -310,25 +326,36 @@ def _ranger(prenom, fichiers):
         except ValueError as exc:
             erreurs.append({"fichier": fichier["name"], "ligne": ligne["text"], "message": str(exc)})
             continue
-        filename = ligne["id"] + ".wav"
-        dest = os.path.join(dossier, filename)
-        tmp = dest + ".tmp"
-        with open(tmp, "wb") as handle:
-            handle.write(audio)
-        os.replace(tmp, dest)
-        items[ligne["id"]] = {
-            "text": ligne["text"],
-            "file": filename,
-            "source": fichier["name"],
-            "mtime": fichier["mtime"],
-        }
-    keep = {item["file"] for item in items.values()}
-    for name in os.listdir(dossier):
-        if name.endswith(".wav") and name not in keep:
-            try:
-                os.remove(os.path.join(dossier, name))
-            except OSError:
-                pass
+        items[ligne["id"]] = _ecrire_wav(dossier, ligne, audio, fichier["name"], fichier["mtime"])
+        ranges += 1
+    _ecrire_manifest(prenom, items, erreurs, en_trop)
+    return {
+        "prenom": prenom,
+        "ranges": ranges,
+        "total": len(lignes),
+        "erreurs": erreurs,
+        "en_trop": en_trop,
+        "ignores": [],
+    }
+
+
+def _items(prenom):
+    items = (_lire_manifest(prenom) or {}).get("items")
+    return dict(items) if isinstance(items, dict) else {}
+
+
+def _ecrire_wav(dossier, ligne, audio, source, mtime):
+    filename = ligne["id"] + ".wav"
+    dest = os.path.join(dossier, filename)
+    tmp = dest + ".tmp"
+    with open(tmp, "wb") as handle:
+        handle.write(audio)
+    os.replace(tmp, dest)
+    return {"text": ligne["text"], "file": filename, "source": source, "mtime": mtime}
+
+
+def _ecrire_manifest(prenom, items, erreurs, en_trop):
+    dossier, slug = _dossier(prenom)
     manifest = {
         "prenom": prenom,
         "slug": slug,
@@ -343,14 +370,26 @@ def _ranger(prenom, fichiers):
         json.dump(manifest, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     os.replace(tmp, path)
-    return {
-        "prenom": prenom,
-        "ranges": len(items),
-        "total": len(lignes),
-        "erreurs": erreurs,
-        "en_trop": en_trop,
-        "ignores": [],
-    }
+
+
+def enregistrer_prise(prenom, ligne_id, data):
+    """Une phrase dite depuis le lien du proche. Les autres phrases ne bougent pas."""
+    from services.conversion import FfmpegAbsent
+    if ligne_id not in LIGNES_DU_LIEN:
+        raise PriseInutilisable("Phrase inconnue.")
+    if not ffmpeg_exe():
+        raise FfmpegAbsent()
+    ligne = {"id": ligne_id, "text": LIGNES_DU_LIEN[ligne_id].format(prenom=_clean(prenom))}
+    try:
+        audio = convertir_en_wav("prise.bin", data, FILTRE_PRISE)
+        dossier, _slug = _dossier(prenom)
+    except ValueError as exc:
+        raise PriseInutilisable(str(exc)) from exc
+    os.makedirs(dossier, exist_ok=True)
+    avant = _lire_manifest(prenom) or {}
+    items = _items(prenom)
+    items[ligne_id] = _ecrire_wav(dossier, ligne, audio, "téléphone", int(datetime.now().timestamp()))
+    _ecrire_manifest(prenom, items, avant.get("erreurs") or [], avant.get("en_trop") or [])
 
 
 def resume(resultats):

@@ -1734,7 +1734,7 @@ body[data-game="famille"] main.container { max-width: none; padding: 0; }
 }
 
 /* =================================================================
-   --- COURRIER : les photos envoyées par la famille ---
+   --- COURRIER : photos, vidéos et vocaux de la famille ---
    ================================================================= */
 /* Accueil et Ma famille : le visage de l'expéditeur, avec une enveloppe. */
 .courrier-bulle {
@@ -1779,7 +1779,7 @@ body[data-game="famille"] main.container { max-width: none; padding: 0; }
 @keyframes courrier-arrive { from { transform: translateY(70vh); } to { transform: none; } }
 @keyframes courrier-flotte { 50% { transform: translateY(-10px); } }
 
-/* La photo en grand : elle prend toute la place sous le bandeau. */
+/* La photo ou la vidéo en grand : elle prend toute la place sous le bandeau. */
 body[data-game="courrier"] { height: 100vh; min-height: 0; overflow: hidden; }
 body[data-game="courrier"] header { margin-bottom: 16px; padding: 10px 30px; }
 body[data-game="courrier"] main.container {
@@ -1792,7 +1792,7 @@ body[data-game="courrier"] main.container {
     box-sizing: border-box;
 }
 .courrier { display: flex; align-items: center; justify-content: center; gap: 32px; height: 100%; }
-.courrier-photo {
+.courrier-photo, .courrier-film {
     min-width: 0;
     max-width: calc(100% - 232px);
     max-height: 100%;
@@ -1801,6 +1801,54 @@ body[data-game="courrier"] main.container {
     border-radius: 24px;
     box-shadow: 0 8px 26px rgba(0, 0, 0, .16);
 }
+.courrier-film, .courrier-vocal { position: relative; padding: 0; background: #000; cursor: pointer; touch-action: manipulation; }
+.courrier-film { display: flex; height: 100%; overflow: hidden; }
+.courrier-film video { display: block; max-width: 100%; height: 100%; object-fit: contain; }
+.courrier-vocal {
+    flex: none;
+    width: min(56vh, 520px);
+    height: min(56vh, 520px);
+    margin-right: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+}
+.courrier-parle {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    border: 12px solid #fff;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #bae6fd;
+    color: #fff;
+    font-size: 12rem;
+    font-weight: 900;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .16);
+}
+.courrier-parle img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+/* La voix qui sort : des ronds, comme dans l'eau de Ma famille. */
+.courrier-vocal::before, .courrier-vocal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 10px solid #f472b6;
+    border-radius: 50%;
+    opacity: 0;
+}
+.courrier-vocal.joue::before, .courrier-vocal.joue::after { animation: courrier-onde 2.4s ease-out infinite; }
+.courrier-vocal.joue::after { animation-delay: 1.2s; }
+.courrier-lire { position: absolute; z-index: 2; left: 50%; top: 50%; width: 150px; transform: translate(-50%, -50%); transition: opacity .2s; }
+.courrier-vocal .courrier-lire { left: auto; right: -10px; top: auto; bottom: -10px; transform: none; }
+.courrier-lire circle { fill: #f472b6; stroke: #fff; stroke-width: 6; }
+.courrier-lire path { fill: #fff; }
+.joue .courrier-lire { opacity: 0; }
+@keyframes courrier-onde { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.35); } }
 .courrier-gestes { flex: none; width: 200px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
 .courrier-visage {
     display: flex;
@@ -1861,4 +1909,6 @@ body[data-game="courrier"] main.container {
 }
 @media (prefers-reduced-motion: reduce) {
     .courrier-bulle, .courrier-coeur:not(.donne) svg { animation: none; }
+    .courrier-vocal.joue::before { animation: none; opacity: .6; transform: scale(1.06); }
+    .courrier-vocal.joue::after { animation: none; }
 }

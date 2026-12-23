@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fbc4cb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Manon">
-<title>Photos pour Manon</title>
+<title>Pour Manon</title>
 <link rel="icon" href="/icone.png">
 <link rel="apple-touch-icon" href="/icone.png">
 <style nonce="__NONCE__">
@@ -27,27 +27,44 @@
   h2 { margin: 36px 0 12px; font-size: 1.25rem; font-weight: 900; }
   main { max-width: 560px; margin: 0 auto; padding: 24px 16px calc(40px + env(safe-area-inset-bottom)); }
   button, .choisir { font: inherit; font-weight: 900; cursor: pointer; touch-action: manipulation; }
-  .choisir, .envoyer {
+  .choisir, .envoyer, .second {
     display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 72px;
     padding: 14px 20px; border: 0; border-radius: 20px; font-size: 1.35rem; text-align: center;
   }
   .envoyer, .choisir { background: var(--rose-fort); color: var(--blanc); }
-  .avec-choix .choisir { background: var(--blanc); color: var(--rose-fort); min-height: 56px; font-size: 1.1rem; box-shadow: inset 0 0 0 2px var(--rose); }
+  .avec-choix .choisir, .second { background: var(--blanc); color: var(--rose-fort); min-height: 56px; font-size: 1.1rem; box-shadow: inset 0 0 0 2px var(--rose); }
   .envoyer { margin-top: 12px; }
+  .second { margin-top: 12px; }
   .envoyer:disabled { opacity: .6; cursor: default; }
-  #fichiers { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  #fichiers:focus-visible + .choisir, button:focus-visible, summary:focus-visible { outline: 4px solid #1d6fa5; outline-offset: 3px; }
+  .cache { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .cache:focus-visible + label, button:focus-visible, summary:focus-visible { outline: 4px solid #1d6fa5; outline-offset: 3px; }
   [hidden] { display: none !important; }
   .choix { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .choix li { display: grid; place-items: center; font-size: 2.2rem; position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--rose); }
-  .choix img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .choix img, .choix video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .choix .film::after {
+    content: "▶"; position: absolute; left: 6px; bottom: 6px; padding: 2px 10px; border-radius: 12px;
+    background: rgba(74, 43, 58, .8); color: var(--blanc); font-size: 1rem;
+  }
   .choix button {
     position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; border-radius: 50%;
     background: rgba(74, 43, 58, .8); color: var(--blanc); font-size: 1.3rem; line-height: 1;
   }
   .avance { height: 14px; margin-top: 16px; border-radius: 7px; background: var(--blanc); overflow: hidden; box-shadow: inset 0 0 0 2px var(--rose); }
   .avance i { display: block; height: 100%; width: 0; background: var(--rose-fort); transition: width .2s; }
-  #message { margin: 14px 0 0; font-weight: 700; text-align: center; }
+  .message { margin: 14px 0 0; font-weight: 700; text-align: center; }
+  .message:empty { display: none; }
+  .vocal { margin-top: 12px; }
+  .vocal audio { display: block; width: 100%; margin: 4px 0 12px; }
+  .vocal .stop { background: var(--encre); font-variant-numeric: tabular-nums; }
+  .vocal .stop::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: #ff6b8f; animation: bat 1.2s infinite; }
+  @keyframes bat { 50% { opacity: .25; } }
+  .lien { display: block; margin: 6px auto 0; min-height: 44px; padding: 10px; border: 0; background: none; color: var(--doux); font-size: 1rem; font-weight: 700; text-decoration: underline; text-align: center; cursor: pointer; }
+  .phrase { margin-top: 12px; padding: 16px; border-radius: 20px; background: var(--blanc); }
+  .phrase b { display: block; font-size: 1.25rem; font-weight: 900; }
+  .phrase .choisir, .phrase .envoyer, .phrase .second { min-height: 56px; font-size: 1.1rem; }
+  .phrase .choisir { background: var(--blanc); color: var(--rose-fort); box-shadow: inset 0 0 0 2px var(--rose); margin-top: 10px; }
+  .aide { margin: 0; color: var(--doux); }
   .envoyees { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .envoyees li { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 20px; background: var(--blanc); }
   .vignette {
@@ -65,70 +82,96 @@
 </style>
 </head>
 <body>
-<header><h1 id="bonjour">Photos pour Manon</h1></header>
+<header><h1 id="bonjour">Pour Manon</h1></header>
 <main>
   <section id="envoi">
     <ul class="choix" id="choix" hidden></ul>
-    <input type="file" id="fichiers" accept="image/*" multiple>
-    <label class="choisir" for="fichiers" id="choisir">Choisir des photos</label>
+    <input type="file" id="fichiers" class="cache" accept="image/*,video/*" multiple>
+    <label class="choisir" for="fichiers" id="choisir"></label>
     <button type="button" class="envoyer" id="envoyer" hidden></button>
     <div class="avance" id="avance" hidden><i></i></div>
-    <p id="message" role="status" aria-live="polite"></p>
+    <p class="message" id="message" role="status" aria-live="polite"></p>
   </section>
+  <section id="vocal"></section>
 
   <section id="suivi" hidden>
-    <h2>Tes photos envoyées</h2>
+    <h2>Tes envois</h2>
     <ul class="envoyees" id="envoyees"></ul>
+  </section>
+
+  <section id="phrases" hidden>
+    <h2>Prête ta voix à son appli</h2>
+    <p class="aide">Manon entendra ta vraie voix dans ses jeux. Un endroit calme, un ton joyeux !</p>
   </section>
 
   <details>
     <summary>Garder cette page sur mon téléphone</summary>
     <p><b>iPhone :</b> bouton Partager, puis « Sur l'écran d'accueil ».</p>
     <p><b>Android :</b> menu ⋮, puis « Ajouter à l'écran d'accueil ».</p>
-    <p>Ce lien est personnel : les photos envoyées ici arrivent chez Manon avec ton prénom.</p>
+    <p>Ce lien est personnel : ce que tu envoies ici arrive chez Manon avec ton prénom.</p>
   </details>
 </main>
 
 <script nonce="__NONCE__">
 (function () {
   "use strict";
-  var TAILLE_MAX = 40 * 1024 * 1024;
-  var ESSAIS = 3;
+  var MO = 1024 * 1024;
+  var TAILLES = { photo: 40 * MO, vocal: 20 * MO, video: 500 * MO };
+  var ESSAIS = 4;
+  var VOCAL_MAX = 5 * 60, PHRASE_MAX = 8;   // secondes
   var base = location.pathname.replace(/\/+$/, "");
   var $ = function (id) { return document.getElementById(id); };
   var lien = document.createElement("link");
   lien.rel = "manifest"; lien.href = base + "/manifeste";
   document.head.appendChild(lien);
 
-  var choix = [];            // [{ fichier, url, id }]
+  var choix = [];            // [{ fichier, genre, url, id }]
   var decalage = 0;          // horloge du serveur - horloge du téléphone
-  var enCours = false;
+  var enCours = 0;           // envois en route
+  var enregistre = null;     // le micro ne sert qu'à un vocal à la fois
   var affiche = "";
 
-  function pluriel(n) { return n > 1 ? n + " photos" : "la photo"; }
   function dire(texte) { $("message").textContent = texte || ""; }
 
-  /* ---- Choisir ---- */
+  /* « 3 photos », « la vidéo », « 2 photos et 1 vidéo » */
+  function compter(liste, seul) {
+    var v = liste.filter(function (c) { return c.genre === "video"; }).length, p = liste.length - v;
+    if (liste.length === 1) return seul + (v ? " vidéo" : " photo");
+    var mots = [];
+    if (p) mots.push(p + (p > 1 ? " photos" : " photo"));
+    if (v) mots.push(v + (v > 1 ? " vidéos" : " vidéo"));
+    return mots.join(" et ");
+  }
+
+  /* ---- Photos et vidéos : choisir ---- */
   function dessinerChoix() {
-    var liste = $("choix");
+    var liste = $("choix"), occupe = $("envoi").classList.contains("occupe");
     liste.textContent = "";
     choix.forEach(function (c) {
-      var li = document.createElement("li"), img = document.createElement("img"), non = document.createElement("button");
-      img.src = c.url; img.alt = "";
-      img.addEventListener("error", function () { img.replaceWith("📷"); });
-      non.type = "button"; non.textContent = "✕"; non.setAttribute("aria-label", "Ne pas envoyer cette photo");
-      non.hidden = enCours;
+      var li = document.createElement("li"), non = document.createElement("button"), vue;
+      if (c.genre === "video") {
+        vue = document.createElement("video");
+        vue.muted = vue.playsInline = true; vue.preload = "metadata"; vue.src = c.url + "#t=0.1";
+        li.className = "film";
+        vue.addEventListener("loadedmetadata", function () { if (!this.videoWidth) this.replaceWith("🎬"); });
+      } else {
+        vue = document.createElement("img"); vue.alt = ""; vue.src = c.url;
+      }
+      vue.addEventListener("error", function () { vue.replaceWith(c.genre === "video" ? "🎬" : "📷"); });
+      non.type = "button"; non.textContent = "✕";
+      non.setAttribute("aria-label", c.genre === "video" ? "Ne pas envoyer cette vidéo" : "Ne pas envoyer cette photo");
+      non.hidden = occupe;
       non.addEventListener("click", function () { oublier(c); dessinerChoix(); });
-      li.append(img, non);
+      li.append(vue, non);
       liste.appendChild(li);
     });
     liste.hidden = !choix.length;
     $("envoi").classList.toggle("avec-choix", choix.length > 0);
-    $("choisir").textContent = choix.length ? "Ajouter d'autres photos" : "Choisir des photos";
-    $("choisir").hidden = $("fichiers").disabled = enCours;
+    $("choisir").textContent = choix.length ? "En ajouter" : "Choisir des photos ou des vidéos";
+    $("choisir").hidden = $("fichiers").disabled = occupe;
     $("envoyer").hidden = !choix.length;
-    $("envoyer").disabled = enCours;
-    $("envoyer").textContent = enCours ? "Envoi en cours…" : "Envoyer " + pluriel(choix.length) + " à Manon";
+    $("envoyer").disabled = occupe;
+    $("envoyer").textContent = occupe ? "Envoi en cours…" : "Envoyer " + compter(choix, "la") + " à Manon";
   }
 
   function oublier(c) {
@@ -137,13 +180,16 @@
   }
 
   $("fichiers").addEventListener("change", function () {
-    var lourdes = 0;
+    var lourds = [];
     Array.prototype.forEach.call(this.files, function (f) {
-      if (f.size > TAILLE_MAX) { lourdes++; return; }
-      choix.push({ fichier: f, url: URL.createObjectURL(f), id: null });
+      var genre = /^video\//.test(typeDe(f)) ? "video" : "photo";
+      if (f.size > TAILLES[genre]) { lourds.push(genre); return; }
+      choix.push({ fichier: f, genre: genre, url: URL.createObjectURL(f), id: null });
     });
     this.value = "";
-    dire(lourdes ? "Trop lourd pour partir : " + lourdes + (lourdes > 1 ? " photos." : " photo.") : "");
+    dire(!lourds.length ? "" : lourds.indexOf("video") >= 0
+      ? "Cette vidéo est trop lourde (500 Mo au plus). Coupe-la un peu et réessaie."
+      : "Cette photo est trop lourde (40 Mo au plus).");
     dessinerChoix();
   });
 
@@ -156,19 +202,23 @@
 
   function typeDe(f) {
     if (f.type) return f.type;
-    return /\.hei[cf]$/i.test(f.name) ? "image/heic" : "image/jpeg";
+    if (/\.hei[cf]$/i.test(f.name)) return "image/heic";
+    if (/\.(mov|mp4|m4v|3gp|webm|mkv)$/i.test(f.name)) return "video/mp4";
+    if (/\.(opus|ogg|m4a|mp3|wav|aac|amr)$/i.test(f.name)) return "audio/ogg";
+    return "image/jpeg";
   }
 
-  function mettre(adresse, corps, type, avance) {
+  function appeler(methode, adresse, corps, entetes, avance) {
     return new Promise(function (ok, non) {
       var x = new XMLHttpRequest();
-      x.open("PUT", base + adresse);
-      x.setRequestHeader("Content-Type", type);
-      if (avance) x.upload.onprogress = function (e) { if (e.lengthComputable) avance(e.loaded / e.total); };
+      x.open(methode, base + adresse);
+      Object.keys(entetes || {}).forEach(function (nom) { x.setRequestHeader(nom, entetes[nom]); });
+      if (avance) x.upload.onprogress = function (e) { avance(e.loaded); };
       x.onload = function () {
-        if (x.status >= 200 && x.status < 300) { ok(); return; }
-        var err = new Error("");
-        try { err.message = JSON.parse(x.responseText).erreur || ""; } catch (e) {}
+        var rep = {};
+        try { rep = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status >= 200 && x.status < 300) { ok(rep); return; }
+        var err = new Error(rep.erreur || "");
         err.definitif = x.status >= 400 && x.status < 500;
         non(err);
       };
@@ -179,73 +229,253 @@
 
   function attendre(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
 
-  async function envoyerUne(c, avance) {
-    c.id = c.id || nouvelId();   // gardé d'un essai à l'autre : jamais de doublon
+  /* Le réseau d'un téléphone coupe souvent : on insiste, sauf si le serveur a dit non. */
+  async function insister(action) {
     for (var essai = 1; ; essai++) {
-      try { await mettre("/envois/" + c.id, c.fichier, typeDe(c.fichier), avance); break; }
+      try { return await action(); }
       catch (err) {
         if (err.definitif || essai >= ESSAIS) throw err;
         await attendre(1500 * essai);
       }
     }
-    try {
-      var mini = await miniature(c.url);
-      if (mini) await mettre("/miniatures/" + c.id, mini, "image/jpeg");
-    } catch (e) { /* la photo est partie : la vignette est un petit plus */ }
   }
 
-  function miniature(url) {
-    return new Promise(function (ok) {
-      var img = new Image();
-      img.onerror = function () { ok(null); };
-      img.onload = function () {
-        var cote = 240, c = document.createElement("canvas"), g = c.getContext("2d");
-        var w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h);
-        c.width = c.height = cote;
-        g.fillStyle = "#fff"; g.fillRect(0, 0, cote, cote);
-        g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, cote, cote);
-        c.toBlob(ok, "image/jpeg", 0.8);
-      };
-      img.src = url;
+  var JSON_TYPE = { "Content-Type": "application/json" };
+
+  async function envoyerVideo(c, avance) {
+    var f = c.fichier, adresse = "/videos/" + c.id;
+    // Gardé dans `c` : après une coupure, on repart du dernier morceau arrivé.
+    if (!c.depart) {
+      c.depart = await insister(function () {
+        return appeler("POST", adresse, JSON.stringify({ type: typeDe(f), taille: f.size }), JSON_TYPE);
+      });
+      c.parties = [];
+    }
+    var pas = c.depart.morceau;
+    while (c.parties.length * pas < f.size) {
+      var fait = c.parties.length * pas;
+      var partie = await insister(function () {
+        return appeler("PUT", adresse + "/" + (c.parties.length + 1) + "?suivi=" + encodeURIComponent(c.depart.suivi),
+          f.slice(fait, fait + pas), { "Content-Type": "application/octet-stream" },
+          function (octets) { avance((fait + octets) / f.size); });
+      });
+      c.parties.push(partie);
+    }
+    await insister(function () {
+      return appeler("POST", adresse + "/fin", JSON.stringify({ suivi: c.depart.suivi, parties: c.parties }), JSON_TYPE);
     });
   }
 
-  $("envoyer").addEventListener("click", async function () {
-    if (enCours || !choix.length) return;
-    enCours = true;
-    var total = choix.length, faites = 0, souci = null;
-    var barre = $("avance").firstElementChild;
-    barre.style.width = "0";
-    $("avance").hidden = false;
-    dire("");
-    dessinerChoix();
-    while (choix.length) {
-      var c = choix[0];
-      try {
-        await envoyerUne(c, function (part) { barre.style.width = (100 * (faites + part) / total) + "%"; });
-      } catch (err) { souci = err; break; }
-      faites++;
-      oublier(c);
-      dessinerChoix();
+  async function envoyerUn(c, avance) {
+    c.id = c.id || nouvelId();   // gardé d'un essai à l'autre : jamais de doublon
+    if (c.genre === "video") {
+      await envoyerVideo(c, avance);
+    } else {
+      var entetes = { "Content-Type": typeDe(c.fichier) };
+      if (c.ligne) entetes["X-Ligne"] = c.ligne;
+      await insister(function () {
+        return appeler("PUT", "/envois/" + c.id, c.fichier, entetes, function (octets) { avance(octets / c.fichier.size); });
+      });
     }
-    enCours = false;
-    $("avance").hidden = true;
-    dessinerChoix();
-    if (souci) dire((souci.message || "La connexion a coupé.") + " Il reste " + (choix.length > 1 ? choix.length + " photos" : "une photo") + " à envoyer.");
-    else dire(faites > 1 ? "C'est parti ! Manon va recevoir tes " + faites + " photos." : "C'est parti ! Manon va recevoir ta photo.");
-    suivre();
+    if (c.genre === "vocal") return;
+    try {
+      var mini = await miniature(c);
+      if (mini) await appeler("PUT", "/miniatures/" + c.id, mini, { "Content-Type": "image/jpeg" });
+    } catch (e) { /* l'envoi est parti : la vignette est un petit plus */ }
+  }
+
+  function miniature(c) {
+    return new Promise(function (ok) {
+      var film = c.genre === "video", vue = film ? document.createElement("video") : new Image();
+      setTimeout(function () { ok(null); }, 5000);
+      vue.onerror = function () { ok(null); };
+      function dessiner() {
+        var cote = 240, toile = document.createElement("canvas"), g = toile.getContext("2d");
+        var w = vue.videoWidth || vue.naturalWidth, h = vue.videoHeight || vue.naturalHeight, m = Math.min(w, h);
+        if (!m) { ok(null); return; }   // format que ce navigateur ne sait pas dessiner
+        toile.width = toile.height = cote;
+        g.fillStyle = "#fff"; g.fillRect(0, 0, cote, cote);
+        g.drawImage(vue, (w - m) / 2, (h - m) / 2, m, m, 0, 0, cote, cote);
+        toile.toBlob(ok, "image/jpeg", 0.8);
+      }
+      if (film) {
+        vue.muted = vue.playsInline = true; vue.preload = "auto";
+        vue.onloadeddata = function () { vue.currentTime = Math.min(0.5, (vue.duration || 1) / 2); };
+        vue.onseeked = dessiner;
+      } else vue.onload = dessiner;
+      vue.src = c.url;
+    });
+  }
+
+  /* L'écran qui s'éteint couperait l'envoi d'une longue vidéo. */
+  async function garderAllume(action) {
+    var verrou = null;
+    enCours++;
+    try { verrou = await navigator.wakeLock.request("screen"); } catch (e) {}
+    try { return await action(); }
+    finally { enCours--; if (verrou) verrou.release().catch(function () {}); }
+  }
+
+  $("envoyer").addEventListener("click", function () {
+    if ($("envoi").classList.contains("occupe") || !choix.length) return;
+    garderAllume(async function () {
+      var lot = choix.slice(), souci = null, barre = $("avance").firstElementChild;
+      var total = lot.reduce(function (n, c) { return n + c.fichier.size; }, 0), fait = 0;
+      $("envoi").classList.add("occupe");
+      barre.style.width = "0";
+      $("avance").hidden = false;
+      dire(lot.some(function (c) { return c.genre === "video"; }) ? "Une vidéo peut prendre quelques minutes. Garde cette page ouverte." : "");
+      dessinerChoix();
+      while (choix.length) {
+        var c = choix[0];
+        try {
+          await envoyerUn(c, function (part) { barre.style.width = (100 * (fait + part * c.fichier.size) / total) + "%"; });
+        } catch (err) { souci = err; break; }
+        fait += c.fichier.size;
+        oublier(c);
+        dessinerChoix();
+      }
+      $("envoi").classList.remove("occupe");
+      $("avance").hidden = true;
+      dessinerChoix();
+      dire(souci
+        ? (souci.message || "La connexion a coupé.") + " Il reste " + compter(choix, "une") + " à envoyer."
+        : "C'est parti ! Manon va recevoir " + compter(lot, "ta") + ".");
+      suivre();
+    });
   });
 
-  window.addEventListener("beforeunload", function (e) { if (enCours) e.preventDefault(); });
+  window.addEventListener("beforeunload", function (e) { if (enCours || enregistre) e.preventDefault(); });
+
+  /* ---- Vocaux ---- */
+  function bouton(classe, texte, action) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = classe; b.textContent = texte;
+    b.addEventListener("click", action);
+    return b;
+  }
+  function minutes(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+  /* Enregistrer, réécouter, envoyer. `ligne` : une phrase prêtée à l'app, sinon un message. */
+  function vocal(parent, options) {
+    var zone = document.createElement("div"), message = document.createElement("p"), corps = document.createElement("div");
+    zone.className = "vocal";
+    message.className = "message"; message.setAttribute("role", "status");
+    zone.append(corps, message);
+    parent.appendChild(zone);
+
+    function montrer() { corps.replaceChildren.apply(corps, arguments); }
+
+    function repos(texte) {
+      message.textContent = texte || "";
+      var elements = [bouton("choisir", options.bouton, enregistrer)];
+      if (!options.ligne) {
+        var champ = document.createElement("input"), nom = document.createElement("label");
+        champ.type = "file"; champ.accept = "audio/*"; champ.className = "cache"; champ.id = "vocal-fichier";
+        nom.htmlFor = champ.id; nom.className = "lien"; nom.textContent = "J'ai déjà un vocal dans mon téléphone";
+        champ.addEventListener("change", function () { if (champ.files[0]) relire(champ.files[0]); });
+        elements.push(champ, nom);
+      }
+      montrer.apply(null, elements);
+    }
+
+    async function enregistrer() {
+      if (enregistre) { message.textContent = "Un enregistrement est déjà en cours."; return; }
+      var jeton = enregistre = {}, micro;
+      message.textContent = "";
+      try {
+        micro = await navigator.mediaDevices.getUserMedia({ audio: true });
+        var machine = new MediaRecorder(micro), bouts = [], debut = Date.now();
+        var arret = bouton("envoyer stop", "Arrêter 0:00", function () { machine.stop(); });
+        var horloge = setInterval(function () {
+          var s = Math.floor((Date.now() - debut) / 1000);
+          arret.textContent = "Arrêter " + minutes(s);
+          if (s >= (options.ligne ? PHRASE_MAX : VOCAL_MAX) && machine.state === "recording") machine.stop();
+        }, 250);
+        machine.ondataavailable = function (e) { if (e.data.size) bouts.push(e.data); };
+        machine.onstop = function () {
+          clearInterval(horloge);
+          micro.getTracks().forEach(function (t) { t.stop(); });
+          enregistre = null;
+          var type = machine.mimeType || (bouts[0] && bouts[0].type) || "audio/mp4";
+          if (!bouts.length) { repos("Rien n'a été enregistré. Réessaie."); return; }
+          relire(new Blob(bouts, { type: type.replace(/^video/, "audio") }));
+        };
+        machine.start();
+        montrer(arret);
+      } catch (e) {
+        if (micro) micro.getTracks().forEach(function (t) { t.stop(); });
+        if (enregistre === jeton) enregistre = null;
+        repos("Le micro est bloqué. Autorise-le pour cette page dans les réglages du téléphone, puis réessaie.");
+      }
+    }
+
+    function relire(son) {
+      if (son.size > TAILLES.vocal) { repos("Ce vocal est trop lourd (20 Mo au plus)."); return; }
+      message.textContent = "";
+      var c = { fichier: son, genre: "vocal", ligne: options.ligne, id: null };
+      var url = URL.createObjectURL(son), lecteur = document.createElement("audio");
+      lecteur.controls = true; lecteur.src = url;
+      var partir = bouton("envoyer", options.ligne ? "Garder cette prise" : "Envoyer ce message à Manon", function () {
+        lecteur.pause();
+        partir.disabled = refaire.disabled = true;
+        partir.textContent = "Envoi en cours…";
+        message.textContent = "";
+        garderAllume(function () { return envoyerUn(c, function () {}); }).then(function () {
+          URL.revokeObjectURL(url);
+          repos(options.merci);
+          suivre();
+        }, function (err) {
+          partir.disabled = refaire.disabled = false;
+          partir.textContent = "Réessayer";
+          message.textContent = err.message || "La connexion a coupé.";
+        });
+      });
+      var refaire = bouton("second", "Recommencer", function () { URL.revokeObjectURL(url); repos(); });
+      montrer(lecteur, partir, refaire);
+    }
+
+    repos();
+  }
+
+  function dessinerPhrases(nom) {
+    if (!$("phrases").hidden) return;
+    [["prenom", "C'est " + nom + " !", "Quand elle retourne ta photo au Memory"],
+     ["coucou", "Coucou Manon !", "Quand ton visage vient lui dire bonjour"]].forEach(function (p) {
+      var carte = document.createElement("div"), phrase = document.createElement("b"), quand = document.createElement("p");
+      carte.className = "phrase"; phrase.textContent = "« " + p[1] + " »";
+      quand.className = "aide"; quand.textContent = p[2];
+      quand.id = "phrase-" + p[0]; quand.dataset.aide = p[2];
+      carte.append(phrase, quand);
+      $("phrases").appendChild(carte);
+      vocal(carte, { ligne: p[0], bouton: "Enregistrer", merci: "Merci ! Manon l'entendra bientôt." });
+    });
+    $("phrases").hidden = false;
+  }
+
+  /* Du plus récent au plus ancien : la dernière prise compte. */
+  function noterPhrases(envois) {
+    ["prenom", "coucou"].forEach(function (ligne) {
+      var prise = envois.find(function (e) { return e.ligne === ligne; }), quand = $("phrase-" + ligne);
+      quand.textContent = !prise ? quand.dataset.aide
+        : prise.etat === "illisible" ? "On n'entend pas bien. Réessaie plus près du téléphone."
+        : prise.etat === "envoye" ? "Envoyée. Elle attend l'ordinateur de Manon"
+        : "✓ Manon entend ta voix. Tu peux la refaire.";
+    });
+  }
 
   /* ---- Suivre ---- */
-  var PHRASES = {
-    envoye: "Envoyée. Elle attend l'ordinateur de Manon",
-    recu: "Arrivée chez Manon",
-    vu: "Manon l'a regardée",
-    coeur: "Manon a aimé ta photo ❤️",
-    illisible: "Cette photo n'a pas pu s'ouvrir"
-  };
+  var ICONES = { photo: "📷", video: "🎬", vocal: "🎤" };
+  function phraseEtat(e) {
+    var masculin = e.genre === "vocal", ta = { photo: "ta photo", video: "ta vidéo", vocal: "ton message" }[e.genre];
+    switch (e.etat) {
+      case "recu": return masculin ? "Arrivé chez Manon" : "Arrivée chez Manon";
+      case "vu": return masculin ? "Manon l'a écouté" : "Manon l'a regardée";
+      case "coeur": return "Manon a aimé " + ta + " ❤️";
+      case "illisible": return masculin ? "Ce message n'a pas pu s'ouvrir" : "Impossible à ouvrir chez Manon";
+      default: return (masculin ? "Envoyé. Il" : "Envoyée. Elle") + " attend l'ordinateur de Manon";
+    }
+  }
 
   function dessinerSuivi(envois) {
     var liste = $("envoyees");
@@ -255,10 +485,13 @@
       var texte = document.createElement("div"), phrase = document.createElement("strong"), date = document.createElement("small");
       if (e.etat === "coeur") li.className = "aimee";
       v.className = "vignette";
-      img.alt = ""; img.src = base + "/miniatures/" + e.id;
-      img.addEventListener("error", function () { v.textContent = "📷"; });
-      v.appendChild(img);
-      phrase.textContent = PHRASES[e.etat] || PHRASES.envoye;
+      if (e.genre === "vocal") v.textContent = ICONES.vocal;
+      else {
+        img.alt = ""; img.src = base + "/miniatures/" + e.id;
+        img.addEventListener("error", function () { v.textContent = ICONES[e.genre]; });
+        v.appendChild(img);
+      }
+      phrase.textContent = phraseEtat(e);
       date.textContent = new Date(e.date).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
       texte.append(phrase, date);
       li.append(v, texte);
@@ -274,11 +507,15 @@
       var data = await res.json();
       decalage = data.maintenant - Date.now();
       $("bonjour").textContent = "Bonjour " + data.nom + " !";
-      var cle = JSON.stringify(data.envois);
-      if (cle !== affiche) { affiche = cle; dessinerSuivi(data.envois); }
+      dessinerPhrases(data.nom);
+      noterPhrases(data.envois);
+      var envois = data.envois.filter(function (e) { return !e.ligne; }), cle = JSON.stringify(envois);
+      if (cle !== affiche) { affiche = cle; dessinerSuivi(envois); }
     } catch (e) { /* hors ligne : on réessaie au prochain passage */ }
   }
 
+  dessinerChoix();
+  vocal($("vocal"), { bouton: "Enregistrer un message vocal", merci: "C'est parti ! Manon va entendre ton message." });
   suivre();
   setInterval(function () { if (!document.hidden && !enCours) suivre(); }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !enCours) suivre(); });

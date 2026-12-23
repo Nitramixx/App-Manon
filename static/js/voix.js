@@ -133,7 +133,8 @@
           resolve();
         }
       };
-      var safety = setTimeout(entry.finish, 12000);
+      // Le message vocal d'un proche peut être long : il annonce sa durée (en secondes).
+      var safety = setTimeout(entry.finish, 12000 + 1000 * ((line && line.duree) || 0));
       current = entry;
       var text = line && line.text ? String(line.text) : "";
       if (!line || !line.url) { browserSpeak(text, entry); return; }

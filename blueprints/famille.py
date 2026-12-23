@@ -2,12 +2,14 @@
 
 Un visage par prénom posé sur les photos (ou par proche qui a envoyé des vocaux).
 Toucher un visage fait dire « C'est Mamie ! » ; de temps en temps un visage
-grossit et dit « Coucou Manon ! » avec sa propre voix si elle existe.
+grossit et dit « Coucou Manon ! » avec sa propre voix si elle existe. Le dernier
+message vocal de la personne, une fois écouté, se rejoue après son prénom.
 """
 
 from flask import Blueprint, jsonify, render_template
 
 from blueprints.personnes import _photo_src
+from services.courrier import dernier_vocal
 from services.personnes import _key, photos_with_person, prenoms_distincts
 from services.storage import load_db
 from services.voix_famille import prenoms_enregistres, url_prise
@@ -18,7 +20,7 @@ MAX_VISAGES = 40
 
 
 def proches(db):
-    """[{nom, photo, coucou}] : un par personne, photo = la première où elle figure."""
+    """[{nom, photo, coucou, message}] : un par personne, photo = la première où elle figure."""
     noms = {}
     for nom in prenoms_distincts(db):
         noms.setdefault(_key(nom), nom)
@@ -32,7 +34,13 @@ def proches(db):
             photo = _photo_src(item)
             if photo:
                 break
-        liste.append({"nom": nom, "photo": photo, "coucou": url_prise(nom, "coucou") or ""})
+        vocal = dernier_vocal(db, nom)
+        liste.append({
+            "nom": nom,
+            "photo": photo,
+            "coucou": url_prise(nom, "coucou") or "",
+            "message": {"url": _photo_src(vocal), "duree": vocal.get("duree") or 0} if vocal else None,
+        })
     return liste[:MAX_VISAGES]
 
 

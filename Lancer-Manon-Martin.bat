@@ -29,8 +29,9 @@ if errorlevel 1 (
 
 echo [2/3] Serveur...
 "%PY%" -3 -m pip install Flask Pillow Werkzeug python-dotenv >nul 2>&1
-:: A part : si ce module manque, l'app marche quand meme (photos d'iPhone en attente).
+:: A part : si l'un de ces modules manque, l'app marche quand meme (photos d'iPhone, videos et vocaux en attente).
 "%PY%" -3 -m pip install pillow-heif >nul 2>&1
+"%PY%" -3 -m pip install imageio-ffmpeg >nul 2>&1
 
 for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":5000" ^| findstr "LISTENING"') do (
     taskkill /PID %%P /F >nul 2>&1

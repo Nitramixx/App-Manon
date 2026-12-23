@@ -1,8 +1,9 @@
-"""Le courrier de Manon : les photos envoyées par ses proches depuis leur téléphone.
+"""Le courrier de Manon : photos, vidéos et vocaux envoyés par ses proches.
 
-Les photos attendent sur Cloudflare (cloudflare/photos-famille). Tant que l'app est
-ouverte, un thread va les chercher, les convertit en JPEG et les range dans l'album
-« Reçues ». Dans l'autre sens, il renvoie « arrivée », « vue » et « cœur ».
+Ils attendent sur Cloudflare (cloudflare/photos-famille). Tant que l'app est ouverte,
+un thread va les chercher, les convertit et les range : photos et vidéos dans l'album
+« Reçues », vocaux dans static/audio/courrier. Dans l'autre sens, il renvoie « arrivé »,
+« vu » et « cœur ». Une vidéo peut être longue à convertir : elle a son propre thread.
 
 Variables d'environnement (.env) :
     FAMILLE_URL   adresse de la page, https://photos-manon.<compte>.workers.dev
@@ -10,12 +11,17 @@ Variables d'environnement (.env) :
 
 Dans database.json :
     photo[].envoi       {id, pid, de, date, vu, coeur} sur chaque photo reçue
+    video[].envoi       pareil, avec genre « video »
+    courrier.vocaux     [{path, duree, date, envoi}], avec genre « vocal »
     courrier.proches    [{pid, nom, jeton}] ; le jeton fait le lien personnel
     courrier.a_publier  True tant que Cloudflare n'a pas la dernière liste des proches
     courrier.sortie     {id: {pid, recu, vu, coeur, retire}} pas encore transmis
 
 L'expéditeur n'est jamais mis dans `personnes`, qui dit qui figure SUR la photo :
 sinon la photo du chien envoyée par Mamie deviendrait le visage de Mamie.
+
+Un envoi avec `ligne` (« prenom », « coucou ») n'est pas une lettre : c'est la voix du
+proche prêtée à l'app, rangée par services/voix_famille.py.
 """
 
 import hashlib
@@ -27,6 +33,7 @@ import secrets
 import shutil
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -35,6 +42,8 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from config_ia import BASE_DIR
+from services import conversion, voix_famille
+from services.conversion import FfmpegAbsent, MediaIllisible
 from services.personnes import _clean, _key
 from services.storage import load_db, update_db
 
@@ -47,9 +56,12 @@ except ImportError:
 
 ALBUM = "Reçues"
 COUVERTURE = "famille-recues.jpg"
+COUVERTURE_VIDEO = "famille-videos.jpg"
 INTERVALLE_SECONDES = 60
 COTE_MAX = 2560                    # plus grand que l'écran de Manon, sans être énorme
-TAILLE_MAX = 40 * 1024 * 1024      # comme TAILLE_MAX dans app.js
+MO = 1024 * 1024
+TAILLES = {"photo": 40 * MO, "vocal": 20 * MO, "video": 500 * MO}   # comme TAILLES dans app.js
+NOUVEL_ESSAI_VIDEO = 30 * 60       # secondes : ne pas retélécharger 500 Mo toutes les minutes
 PAR_APPEL = 10                     # comme noterEtats dans app.js
 
 _RE_ID = re.compile(r"^\d{13}-[0-9a-f]{16}$")
@@ -59,11 +71,9 @@ _JPEG_COULEUR = ImageCms.createProfile("sRGB")
 _passage = threading.Lock()        # un seul relevé à la fois (thread ou bouton de l'admin)
 _reveil = threading.Event()
 _demarre = threading.Lock()
-_etat = {"dernier": None, "erreur": ""}
-
-
-class PhotoIllisible(Exception):
-    """Le fichier n'est pas une photo qu'on sait ouvrir."""
+_etat = {"dernier": None, "erreur": "", "erreur_video": "", "videos": 0}
+_atelier = threading.Lock()        # une seule conversion de vidéo à la fois
+_videos_en_pause = {}              # {id: heure du prochain essai}
 
 
 class _SansRedirection(urllib.request.HTTPRedirectHandler):
@@ -100,6 +110,14 @@ def _photos_dir():
     return os.path.join(BASE_DIR, "static", "photos")
 
 
+def _videos_dir():
+    return os.path.join(BASE_DIR, "static", "videos")
+
+
+def _vocaux_dir():
+    return os.path.join(BASE_DIR, "static", "audio", "courrier")
+
+
 def _themes_dir():
     return os.path.join(BASE_DIR, "static", "uploads", "themes")
 
@@ -110,6 +128,7 @@ def _courrier(db):
     courrier = db["courrier"]
     courrier.setdefault("proches", [])
     courrier.setdefault("sortie", {})
+    courrier.setdefault("vocaux", [])
     return courrier
 
 
@@ -155,7 +174,7 @@ def nouveau_lien(pid):
 
 
 def retirer_proche(pid):
-    """Coupe le lien. Les photos déjà reçues restent."""
+    """Coupe le lien. Ce qui est déjà arrivé reste."""
     _changer_proche(pid, lambda liste, proche: liste.remove(proche))
 
 
@@ -174,35 +193,76 @@ def _changer_proche(pid, action):
 
 # ---------- Ce que dit la voix ----------
 
-def phrase_lettre(nom):
-    return "{} t'a envoyé une photo !".format(nom)
+_OBJETS = {"photo": "une photo", "video": "une vidéo", "vocal": "un message"}
+
+
+def phrase_lettre(nom, genre="photo"):
+    return "{} t'a envoyé {} !".format(nom, _OBJETS[genre])
 
 
 def phrase_coeur(nom):
     return "Un cœur pour {} !".format(nom)
 
 
-def voix_id(genre, nom):
-    return "courrier/{}-{}".format(genre, _key(nom))
+def voix_id(quoi, nom):
+    """quoi : « lettre » (une photo), « video », « vocal » ou « coeur »."""
+    return "courrier/{}-{}".format("lettre" if quoi == "photo" else quoi, _key(nom))
 
 
 def phrases_a_generer(db):
     """[(identifiant, texte)] pour le catalogue de voix (services/tts_mistral.py)."""
     lignes = []
     for proche in proches(db):
-        lignes.append((voix_id("lettre", proche["nom"]), phrase_lettre(proche["nom"])))
+        for genre in _OBJETS:
+            lignes.append((voix_id(genre, proche["nom"]), phrase_lettre(proche["nom"], genre)))
         lignes.append((voix_id("coeur", proche["nom"]), phrase_coeur(proche["nom"])))
     return lignes
 
 
-# ---------- Les photos reçues ----------
+def generer_voix():
+    """Fait dire à la voix active les annonces qui manquent, en arrière-plan."""
+    threading.Thread(target=_generer_voix, name="courrier-voix", daemon=True).start()
 
-def recues(db):
-    return [p for p in db.get("photo") or [] if isinstance(p, dict) and isinstance(p.get("envoi"), dict)]
+
+def _generer_voix():
+    from config_ia import DEFAULT_VOICE_SLUG
+    from services import tts_mistral
+    from services.audio_catalog import active_slug, resolve_audio
+    try:
+        if not tts_mistral.mistral_configured():
+            return      # le navigateur lira la phrase
+        db = load_db()
+        slug = active_slug(db) or DEFAULT_VOICE_SLUG
+        for item_id, _texte in phrases_a_generer(db):
+            if not resolve_audio(item_id, slug):
+                with tts_mistral._gen_lock:
+                    tts_mistral.generate_item(slug, item_id, db=db)
+    except Exception as exc:  # noqa: BLE001 - réseau, quota : on réessaiera au prochain lancement
+        _journal("annonce non générée : {}".format(exc))
 
 
-def trouver(db, photo_id):
-    return next((p for p in recues(db) if p.get("id") == photo_id), None)
+# ---------- Ce qui est arrivé ----------
+
+def genre_de(lettre):
+    return lettre["envoi"].get("genre", "photo")
+
+
+def recues(db, *genres):
+    """Photos, vidéos et vocaux reçus ; `genres` pour n'en garder que certains."""
+    courrier = db.get("courrier") if isinstance(db.get("courrier"), dict) else {}
+    tout = (db.get("photo") or []) + (db.get("video") or []) + (courrier.get("vocaux") or [])
+    lettres = [p for p in tout if isinstance(p, dict) and isinstance(p.get("envoi"), dict)]
+    return [p for p in lettres if not genres or genre_de(p) in genres]
+
+
+def trouver(db, envoi_id):
+    return next((p for p in recues(db) if p["envoi"].get("id") == envoi_id), None)
+
+
+def dernier_vocal(db, nom):
+    """Le dernier message de cette personne, une fois que Manon l'a écouté."""
+    vocaux = [v for v in recues(db, "vocal") if v["envoi"].get("vu") and _key(v["envoi"]["de"]) == _key(nom)]
+    return max(vocaux, key=lambda v: v["envoi"].get("date") or 0, default=None)
 
 
 def non_vues(db):
@@ -211,46 +271,51 @@ def non_vues(db):
     return sorted(lettres, key=lambda p: p["envoi"].get("date") or 0)
 
 
-def marquer(photo_id, quoi):
-    """quoi : « vu » ou « coeur ». Renvoie la photo, ou None."""
+def marquer(envoi_id, quoi):
+    """quoi : « vu » ou « coeur ». Renvoie la lettre, ou None."""
     trouvee = {}
 
     def mutate(db):
-        photo = trouver(db, photo_id)
-        if not photo:
+        lettre = trouver(db, envoi_id)
+        if not lettre:
             return
-        trouvee["photo"] = photo
-        envoi = photo["envoi"]
+        trouvee["lettre"] = lettre
+        envoi = lettre["envoi"]
         if not envoi.get(quoi):
             envoi[quoi] = True
             _noter_sortie(db, envoi["id"], envoi["pid"], **{quoi: True})
 
     update_db(mutate)
     relever_bientot()
-    return trouvee.get("photo")
+    return trouvee.get("lettre")
 
 
-def retirer_photo(photo_id):
-    """Enlève la photo de l'app, du disque et de Cloudflare."""
+def retirer_lettre(envoi_id):
+    """Enlève la photo, la vidéo ou le vocal de l'app, du disque et de Cloudflare."""
     trouvee = {}
 
     def mutate(db):
-        photo = trouver(db, photo_id)
-        if not photo:
+        lettre = trouver(db, envoi_id)
+        if not lettre:
             return
-        trouvee["photo"] = photo
-        db["photo"] = [p for p in db["photo"] if p is not photo]
-        _noter_sortie(db, photo["envoi"]["id"], photo["envoi"]["pid"], retire=True)
+        trouvee["lettre"] = lettre
+        for parent, cle in ((db, "photo"), (db, "video"), (_courrier(db), "vocaux")):
+            if parent.get(cle):
+                parent[cle] = [p for p in parent[cle] if p is not lettre]
+        _noter_sortie(db, envoi_id, lettre["envoi"]["pid"], retire=True)
 
     update_db(mutate)
-    photo = trouvee.get("photo")
-    if not photo:
+    lettre = trouvee.get("lettre")
+    if not lettre:
         return False
+    genre = genre_de(lettre)
+    dossier = {"photo": _photos_dir, "video": _videos_dir, "vocal": _vocaux_dir}[genre]()
     try:
-        os.remove(os.path.join(_photos_dir(), os.path.basename(photo["path"])))
+        os.remove(os.path.join(dossier, os.path.basename(lettre["path"])))
     except OSError:
         pass
-    _refaire_couverture(load_db())
+    if genre != "vocal":
+        _refaire_couverture(load_db(), genre)
     relever_bientot()
     return True
 
@@ -279,48 +344,62 @@ def convertir(source, destination):
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
         if getattr(exc, "errno", None):
             raise  # disque plein, droits… : ce n'est pas la faute de la photo
-        raise PhotoIllisible(str(exc)) from exc
+        raise MediaIllisible(str(exc)) from exc
 
 
-def _refaire_couverture(db):
-    """L'image de l'album « Reçues » est la dernière photo arrivée."""
-    derniere = max(recues(db), key=lambda p: p["envoi"].get("date") or 0, default=None)
+def _refaire_couverture(db, genre="photo"):
+    """L'image de l'album « Reçues » vient de la dernière photo (ou vidéo) arrivée."""
+    derniere = max(recues(db, genre), key=lambda p: p["envoi"].get("date") or 0, default=None)
     if not derniere:
         return
+    nom = os.path.basename(derniere["path"])
     try:
         os.makedirs(_themes_dir(), exist_ok=True)
-        with Image.open(os.path.join(_photos_dir(), os.path.basename(derniere["path"]))) as image:
-            ImageOps.fit(image, (480, 480), centering=(0.5, 0.35)).save(
-                os.path.join(_themes_dir(), COUVERTURE), "JPEG", quality=85)
-    except OSError as exc:
+        with tempfile.TemporaryDirectory() as dossier:
+            source = os.path.join(_photos_dir(), nom)
+            cible = COUVERTURE
+            if genre == "video":
+                source, cible = os.path.join(dossier, "image.jpg"), COUVERTURE_VIDEO
+                conversion.image_de(os.path.join(_videos_dir(), nom), source)
+            with Image.open(source) as image:
+                ImageOps.fit(image.convert("RGB"), (480, 480), centering=(0.5, 0.35)).save(
+                    os.path.join(_themes_dir(), cible), "JPEG", quality=85)
+    except (OSError, MediaIllisible, FfmpegAbsent) as exc:
         _journal("couverture de l'album non faite : {}".format(exc))
 
 
-def _ranger(envoi, nom, fichier):
-    """Ajoute la photo à l'album. Sans effet si elle y est déjà."""
+def _ranger(envoi, nom, fichier, **plus):
+    """Ajoute l'envoi à l'album, ou aux vocaux. Sans effet s'il y est déjà."""
+    genre = envoi["genre"]
+
     def mutate(db):
-        if any(p["envoi"].get("id") == envoi["id"] for p in recues(db)):
-            _noter_sortie(db, envoi["id"], envoi["pid"], recu=True)
+        _noter_sortie(db, envoi["id"], envoi["pid"], recu=True)
+        if trouver(db, envoi["id"]):
             return
-        photos = db.setdefault("photo", [])
-        # En tête : l'album commence par la plus récente.
-        photos.insert(0, {
-            "id": max((p.get("id", 0) for p in photos), default=0) + 1,
-            "path": "static/photos/" + fichier,
+        fiche = {"id": envoi["id"], "pid": envoi["pid"], "de": nom, "date": envoi["date"],
+                 "genre": genre, "vu": False, "coeur": False}
+        date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if genre == "vocal":
+            _courrier(db)["vocaux"].insert(0, dict(
+                plus, path="static/audio/courrier/" + fichier, date=date, envoi=fiche))
+            return
+        album = db.setdefault(genre, [])
+        # En tête : l'album commence par l'envoi le plus récent.
+        album.insert(0, {
+            "id": max((p.get("id", 0) for p in album), default=0) + 1,
+            "path": "static/{}s/{}".format(genre, fichier),
             "tags": [ALBUM],
-            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "title": fichier,      # les pages Photos s'en servent comme nom de fichier
-            "envoi": {"id": envoi["id"], "pid": envoi["pid"], "de": nom,
-                      "date": envoi["date"], "vu": False, "coeur": False},
+            "date": date,
+            "title": fichier,      # les pages Photos et Vidéos s'en servent comme nom de fichier
+            "envoi": fiche,
         })
-        tags = db.setdefault("available_tags", {}).setdefault("photo", [])
+        tags = db.setdefault("available_tags", {}).setdefault(genre, [])
         if ALBUM not in tags:
             tags.append(ALBUM)
             tags.sort()
-        themes = db.setdefault("photo_themes", [])
+        themes = db.setdefault(genre + "_themes", [])
         if not any(t.get("name") == ALBUM for t in themes):
-            themes.append({"name": ALBUM, "img": COUVERTURE})
-        _noter_sortie(db, envoi["id"], envoi["pid"], recu=True)
+            themes.append({"name": ALBUM, "img": COUVERTURE_VIDEO if genre == "video" else COUVERTURE})
 
     update_db(mutate)
 
@@ -377,10 +456,13 @@ def _vider_sortie():
 
 
 def _telecharger(envoi, dossier):
-    chemin = os.path.join(dossier, "photo")
+    chemin = os.path.join(dossier, "envoi")
+    # Le fichier reçu, puis le fichier converti, sans remplir le disque de Manon.
+    if shutil.disk_usage(dossier).free < 2 * envoi["taille"] + 500 * MO:
+        raise OSError("le disque est presque plein : envoi laissé en attente")
     with _appel("GET", "/pc/envois/{pid}/{id}".format(**envoi), timeout=120) as reponse, \
             open(chemin, "wb") as sortie:
-        shutil.copyfileobj(reponse, sortie)
+        shutil.copyfileobj(reponse, sortie, MO)
     taille = os.path.getsize(chemin)
     if taille != envoi["taille"]:
         raise OSError("téléchargement incomplet ({} octets sur {})".format(taille, envoi["taille"]))
@@ -388,33 +470,82 @@ def _telecharger(envoi, dossier):
 
 
 def _valide(envoi):
-    return (isinstance(envoi, dict) and _RE_ID.match(str(envoi.get("id")))
-            and _RE_PID.match(str(envoi.get("pid"))) and isinstance(envoi.get("date"), int)
-            and isinstance(envoi.get("taille"), int) and 0 < envoi["taille"] <= TAILLE_MAX)
+    if not isinstance(envoi, dict):
+        return False
+    envoi.setdefault("genre", "photo")
+    return bool(_RE_ID.match(str(envoi.get("id"))) and _RE_PID.match(str(envoi.get("pid")))
+                and isinstance(envoi.get("date"), int) and envoi["genre"] in TAILLES
+                and isinstance(envoi.get("taille"), int) and 0 < envoi["taille"] <= TAILLES[envoi["genre"]])
+
+
+def _preparer(convertisseur, brut, dossier, fichier):
+    """Convertit à côté puis met en place : jamais de fichier à moitié écrit dans l'app."""
+    os.makedirs(dossier, exist_ok=True)
+    final = os.path.join(dossier, fichier)
+    partiel = final + ".tmp"
+    try:
+        resultat = convertisseur(brut, partiel)
+        os.replace(partiel, final)
+        return resultat
+    finally:
+        if os.path.exists(partiel):
+            os.remove(partiel)
 
 
 def _prendre(envoi, nom):
-    """Télécharge, convertit et range une photo. Renvoie True si elle est dans l'album."""
-    fichier = "famille-{}.jpg".format(envoi["id"])
-    final = os.path.join(_photos_dir(), fichier)
-    os.makedirs(_photos_dir(), exist_ok=True)
+    """Télécharge, convertit et range un envoi. Renvoie True s'il est chez Manon."""
+    genre, base = envoi["genre"], "famille-" + envoi["id"]
     with tempfile.TemporaryDirectory() as dossier:
         brut = _telecharger(envoi, dossier)
-        partiel = final + ".tmp"
         try:
-            convertir(brut, partiel)
-            os.replace(partiel, final)
-        except PhotoIllisible as exc:
+            if envoi.get("ligne"):
+                with open(brut, "rb") as fichier:
+                    voix_famille.enregistrer_prise(nom, envoi["ligne"], fichier.read())
+                update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], recu=True))
+            elif genre == "vocal":
+                duree = _preparer(conversion.vocal, brut, _vocaux_dir(), base + ".m4a")
+                _ranger(envoi, nom, base + ".m4a", duree=duree)
+            elif genre == "video":
+                _preparer(conversion.video, brut, _videos_dir(), base + ".mp4")
+                _ranger(envoi, nom, base + ".mp4")
+            else:
+                _preparer(convertir, brut, _photos_dir(), base + ".jpg")
+                _ranger(envoi, nom, base + ".jpg")
+        except (MediaIllisible, voix_famille.PriseInutilisable) as exc:
             if not HEIC_OK and re.search(r"hei[cf]", str(envoi.get("type"))):
                 raise RuntimeError("pillow-heif n'est pas installé : photo d'iPhone laissée en attente") from exc
-            _journal("photo illisible de {} : {}".format(nom, exc))
+            _journal("{} illisible de {} : {}".format(genre, nom, exc))
             update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], illisible=True))
             return False
-        finally:
-            if os.path.exists(partiel):
-                os.remove(partiel)
-    _ranger(envoi, nom, fichier)
     return True
+
+
+def _lancer_videos(videos, noms):
+    """Convertit les vidéos à part : pendant ce temps, photos, vocaux et cœurs circulent."""
+    maintenant = time.monotonic()
+    pretes = [v for v in videos if _videos_en_pause.get(v["id"], 0) <= maintenant]
+    if not pretes or not _atelier.acquire(blocking=False):
+        return
+    _etat["videos"] = len(pretes)
+
+    def travailler():
+        souci = ""
+        try:
+            for envoi in pretes:
+                try:
+                    if _prendre(envoi, noms[envoi["pid"]]):
+                        _refaire_couverture(load_db(), "video")
+                except Exception as exc:  # noqa: BLE001 - une vidéo en échec ne bloque pas les autres
+                    _videos_en_pause[envoi["id"]] = time.monotonic() + NOUVEL_ESSAI_VIDEO
+                    souci = _expliquer(exc)
+                    _journal("vidéo de {} : {}".format(noms[envoi["pid"]], souci))
+                _etat["videos"] -= 1
+        finally:
+            _etat["videos"], _etat["erreur_video"] = 0, souci
+            _atelier.release()
+        relever_bientot()
+
+    threading.Thread(target=travailler, name="courrier-videos", daemon=True).start()
 
 
 def relever():
@@ -423,7 +554,7 @@ def relever():
     if manque:
         return False, "Il manque dans .env : " + ", ".join(manque)
     with _passage:
-        nouvelles, soucis = 0, []
+        nouvelles, photos, soucis, videos = 0, 0, [], []
         try:
             _publier_proches()
             _vider_sortie()
@@ -431,32 +562,42 @@ def relever():
             noms = {p["pid"]: p["nom"] for p in proches(load_db())}
             for envoi in attente:
                 try:
-                    # Lien coupé après l'envoi : la photo ne doit plus arriver.
+                    # Lien coupé après l'envoi : il ne doit plus arriver.
                     if envoi["pid"] not in noms:
                         update_db(lambda db: _noter_sortie(db, envoi["id"], envoi["pid"], retire=True))
+                    elif envoi["genre"] == "video":
+                        videos.append(envoi)
                     elif _prendre(envoi, noms[envoi["pid"]]):
                         nouvelles += 1
-                except Exception as exc:  # noqa: BLE001 - une photo en échec ne bloque pas les autres
+                        photos += envoi["genre"] == "photo"
+                except Exception as exc:  # noqa: BLE001 - un envoi en échec ne bloque pas les autres
                     soucis.append(str(exc))
-            if nouvelles:
+            _lancer_videos(videos, noms)
+            if photos:
                 _refaire_couverture(load_db())
             _vider_sortie()
         except Exception as exc:  # noqa: BLE001 - réseau, Cloudflare, disque : on réessaiera
             soucis.append(_expliquer(exc))
         _etat["dernier"] = datetime.now().strftime("%d/%m/%Y à %H:%M")
-        souci = " ; ".join(soucis)
+        souci = " ; ".join(dict.fromkeys(soucis))
         if souci and souci != _etat["erreur"]:
             _journal(souci)      # une seule ligne par panne, pas une par minute
         _etat["erreur"] = souci
     if souci:
         return False, souci
-    return True, "{} nouvelle(s) photo(s).".format(nouvelles)
+    message = "{} nouveauté{}.".format(nouvelles, "s" if nouvelles > 1 else "")
+    if _etat["videos"]:
+        message += " Une vidéo se prépare, elle arrivera dans quelques minutes."
+    return True, message
 
 
 def _expliquer(exc):
     if isinstance(exc, urllib.error.HTTPError):
         if exc.code == 401:
             return "Cloudflare refuse la clé : FAMILLE_CLE et PC_CLE doivent être identiques."
+        if exc.code == 503:
+            return ("Cloudflare n'a pas la clé : dans cloudflare/photos-famille, lance "
+                    "« npx wrangler@4 secret put PC_CLE » et colle la valeur de FAMILLE_CLE (32 caractères au moins).")
         return "Cloudflare a répondu {}.".format(exc.code)
     if isinstance(exc, (urllib.error.URLError, TimeoutError)):
         return "Pas de connexion à Cloudflare ({}).".format(getattr(exc, "reason", exc))
@@ -484,6 +625,7 @@ def relever_en_arriere_plan():
         return None
 
     def boucle():
+        generer_voix()
         while True:
             _reveil.clear()
             relever()

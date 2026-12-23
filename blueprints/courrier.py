@@ -1,4 +1,4 @@
-"""Le courrier de Manon : photos reçues, cœur, et page d'admin des liens des proches."""
+"""Le courrier de Manon : photos, vidéos et vocaux reçus, cœur, et page d'admin des liens des proches."""
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
@@ -8,12 +8,18 @@ from services import courrier
 from services.audio_catalog import active_slug, resolve_audio
 from services.personnes import _key, prenoms_distincts
 from services.storage import load_db
+from services.voix_famille import ffmpeg_exe
 
 courrier_bp = Blueprint("courrier", __name__)
 
 
 def _phrase(db, item_id, texte):
     return {"text": texte, "url": resolve_audio(item_id, active_slug(db))}
+
+
+def _annonce(db, lettre):
+    nom, genre = lettre["envoi"]["de"], courrier.genre_de(lettre)
+    return _phrase(db, courrier.voix_id(genre, nom), courrier.phrase_lettre(nom, genre))
 
 
 def _visage(db, nom):
@@ -34,29 +40,31 @@ def api_courrier():
     if lettres:
         nom = lettres[0]["envoi"]["de"]
         lettre = {
-            "id": lettres[0]["id"],
+            "id": lettres[0]["envoi"]["id"],
+            "genre": courrier.genre_de(lettres[0]),
             "de": nom,
             "visage": _visage(db, nom),
-            "url": url_for("courrier.ouvrir", photo_id=lettres[0]["id"]),
-            "voix": _phrase(db, courrier.voix_id("lettre", nom), courrier.phrase_lettre(nom)),
+            "url": url_for("courrier.ouvrir", envoi_id=lettres[0]["envoi"]["id"]),
+            "voix": _annonce(db, lettres[0]),
         }
     reponse = jsonify({"lettre": lettre})
     reponse.headers["Cache-Control"] = "no-store"
     return reponse
 
 
-@courrier_bp.route("/courrier/<int:photo_id>")
-def ouvrir(photo_id):
+@courrier_bp.route("/courrier/<envoi_id>")
+def ouvrir(envoi_id):
     db = load_db()
-    photo = courrier.trouver(db, photo_id)
-    if not photo:
+    lettre = courrier.trouver(db, envoi_id)
+    if not lettre:
         return redirect(url_for("index"))
-    nom = photo["envoi"]["de"]
-    suivante = next((p for p in courrier.non_vues(db) if p["id"] != photo_id), None)
+    nom = lettre["envoi"]["de"]
+    suivante = next((p for p in courrier.non_vues(db) if p is not lettre), None)
     return render_template(
         "courrier.html",
-        photo=photo,
-        src=_photo_src(photo),
+        lettre=lettre,
+        genre=courrier.genre_de(lettre),
+        src=_photo_src(lettre),
         nom=nom,
         visage=_visage(db, nom),
         suivante=suivante,
@@ -64,9 +72,9 @@ def ouvrir(photo_id):
     )
 
 
-@courrier_bp.route("/api/courrier/<int:photo_id>/<any(vu, coeur):quoi>", methods=["POST"])
-def marquer(photo_id, quoi):
-    if not courrier.marquer(photo_id, quoi):
+@courrier_bp.route("/api/courrier/<envoi_id>/<any(vu, coeur):quoi>", methods=["POST"])
+def marquer(envoi_id, quoi):
+    if not courrier.marquer(envoi_id, quoi):
         return jsonify({"ok": False}), 404
     return jsonify({"ok": True})
 
@@ -79,7 +87,7 @@ def admin_courrier():
     url, _cle, manque = courrier.config()
     liste = courrier.proches(db)
     deja = {_key(p["nom"]) for p in liste}
-    photos = sorted(courrier.recues(db), key=lambda p: p["envoi"].get("date") or 0, reverse=True)
+    lettres = sorted(courrier.recues(db), key=lambda p: p["envoi"].get("date") or 0, reverse=True)
     return render_template(
         "admin_courrier.html",
         manque=manque,
@@ -88,7 +96,8 @@ def admin_courrier():
         a_publier=(db.get("courrier") or {}).get("a_publier"),
         proches=[dict(p, lien="" if "FAMILLE_URL" in manque else courrier.lien(p)) for p in liste],
         idees=[nom for nom in prenoms_distincts(db) if _key(nom) not in deja],
-        photos=[dict(p, src=_photo_src(p)) for p in photos],
+        ffmpeg_ok=bool(ffmpeg_exe()),
+        lettres=[dict(p, src=_photo_src(p), genre=courrier.genre_de(p)) for p in lettres],
     )
 
 
@@ -105,7 +114,7 @@ def _retour(action, message):
 def ajouter():
     def action():
         courrier.ajouter_proche(request.form.get("nom"), prenoms_distincts(load_db()))
-        _generer_voix()
+        courrier.generer_voix()
     return _retour(action, "Lien créé. Copie-le et envoie-le à cette personne.")
 
 
@@ -113,14 +122,14 @@ def ajouter():
 def changer_proche(pid, quoi):
     if quoi == "lien":
         return _retour(lambda: courrier.nouveau_lien(pid), "Nouveau lien créé. L'ancien ne marche plus.")
-    return _retour(lambda: courrier.retirer_proche(pid), "Lien coupé. Les photos déjà reçues restent.")
+    return _retour(lambda: courrier.retirer_proche(pid), "Lien coupé. Ce qui est déjà arrivé reste.")
 
 
-@courrier_bp.route("/admin/courrier/photo/<int:photo_id>/retirer", methods=["POST"])
-def retirer(photo_id):
-    if not courrier.retirer_photo(photo_id):
+@courrier_bp.route("/admin/courrier/envoi/<envoi_id>/retirer", methods=["POST"])
+def retirer(envoi_id):
+    if not courrier.retirer_lettre(envoi_id):
         abort(404)
-    flash("Photo retirée de l'app, du PC et de Cloudflare.", "ok")
+    flash("Retiré de l'app, du PC et de Cloudflare.", "ok")
     return redirect(url_for("courrier.admin_courrier"))
 
 
@@ -129,11 +138,3 @@ def relever():
     ok, message = courrier.relever()
     flash(message, "ok" if ok else "error")
     return redirect(url_for("courrier.admin_courrier"))
-
-
-def _generer_voix():
-    """« Mamie t'a envoyé une photo ! » avec la voix active, en arrière-plan."""
-    from config_ia import DEFAULT_VOICE_SLUG
-    from services import tts_mistral
-    if tts_mistral.mistral_configured():
-        tts_mistral.generate_all(active_slug(load_db()) or DEFAULT_VOICE_SLUG, only_missing=True)

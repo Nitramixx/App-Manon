@@ -1,9 +1,9 @@
-# Photos des proches
+# Courrier des proches
 
-La page que les proches ouvrent sur leur téléphone pour envoyer des photos à Manon. Elle tourne sur Cloudflare (un Worker et un espace de stockage R2). Le PC de Manon vient y chercher les photos et y renvoie « arrivée », « vue » et « cœur ».
+La page que les proches ouvrent sur leur téléphone pour envoyer des photos, des vidéos et des vocaux à Manon. Elle tourne sur Cloudflare (un Worker et un espace de stockage R2). Le PC de Manon vient y chercher les envois et y renvoie « arrivé », « vu » et « cœur ».
 
 ```
-téléphone  →  Cloudflare (R2)  →  PC de Manon (album « Reçues »)
+téléphone  →  Cloudflare (R2)  →  PC de Manon
            ←  vue, cœur        ←
 ```
 
@@ -33,18 +33,24 @@ Il faut [Node.js](https://nodejs.org) 22 ou plus et le compte Cloudflare.
    FAMILLE_URL=https://photos-manon.<compte>.workers.dev
    FAMILLE_CLE=<la même clé>
    ```
-5. Relancer l'app, ouvrir **Admin → Photos des proches**, créer un lien par personne et l'envoyer.
+5. Relancer l'app, ouvrir **Admin → Courrier des proches**, créer un lien par personne et l'envoyer.
+
+## Mettre à jour
+
+Relancer d'abord l'app, puis, depuis ce dossier : `npx wrangler@4 deploy`. Les liens et la clé ne changent pas.
 
 ## Un seul PC à la fois
 
-Une photo est donnée au premier PC qui la demande, et la liste des liens vit dans son `database.json`. Remplir `FAMILLE_URL` et `FAMILLE_CLE` sur **un seul PC** : celui de Manon. Pour essayer d'abord sur un autre PC, y mettre les deux lignes, puis les retirer avant de créer les vrais liens chez Manon.
+Un envoi est donné au premier PC qui la demande, et la liste des liens vit dans son `database.json`. Remplir `FAMILLE_URL` et `FAMILLE_CLE` sur **un seul PC** : celui de Manon. Pour essayer d'abord sur un autre PC, y mettre les deux lignes, puis les retirer avant de créer les vrais liens chez Manon.
 
 ## Bon à savoir
 
-- Un lien est personnel : qui l'a peut envoyer des photos au nom de cette personne. « Changer le lien » ou « Couper » dans l'admin l'arrête au passage suivant du PC.
-- 40 Mo par photo, 200 photos par jour et par personne.
-- Les originaux restent dans R2 après l'arrivée. L'app garde une copie JPEG de 2560 px au plus, sans le lieu de prise de vue.
-- « Retirer » dans l'admin efface la photo du PC et de Cloudflare.
+- Un lien est personnel : qui l'a peut envoyer au nom de cette personne. « Changer le lien » ou « Couper » dans l'admin l'arrête au passage suivant du PC.
+- Par envoi : 40 Mo pour une photo, 20 Mo et 5 minutes pour un vocal enregistré sur la page, 500 Mo pour une vidéo. Par jour et par personne : 200 envois, dont 10 vidéos.
+- Les photos et vocaux d'origine restent dans R2 après l'arrivée. Une vidéo y est effacée une fois chez Manon, pour rester dans les 10 Go gratuits : **la seule copie est alors celle du PC**, en 1920 px au plus.
+- Une vidéo abandonnée en route est effacée par Cloudflare au bout de 7 jours.
+- Le lieu de prise de vue est retiré des copies de l'app.
+- « Retirer » dans l'admin efface l'envoi du PC et de Cloudflare.
 - Les échecs sont notés dans `logs/courrier.log`. Sans internet, tout repart au retour du réseau.
 
 ## Modifier

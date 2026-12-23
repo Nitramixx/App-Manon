@@ -122,9 +122,9 @@ python app.py
 
 Puis ouvrir `http://127.0.0.1:5000` (port défini dans `app.py`).
 
-### Photos des proches
+### Courrier des proches
 
-Chaque proche a un lien personnel (Admin → Photos des proches) et envoie ses photos depuis son téléphone, sans compte. Elles passent par Cloudflare (`cloudflare/photos-famille`, avec les étapes de mise en ligne), puis `services/courrier.py` les récupère toutes les minutes et les range dans l'album « Reçues ». Sur l'accueil et Ma famille, le visage de la personne arrive dans une bulle avec une enveloppe ; Manon ouvre la photo en grand et peut donner un cœur, qui s'affiche sur le téléphone du proche. L'expéditeur est dans `photo.envoi.de`, jamais dans `personnes`, qui dit qui est sur la photo. À activer sur un seul PC, avec `FAMILLE_URL` et `FAMILLE_CLE` dans le `.env`.
+Chaque proche a un lien personnel (Admin → Courrier des proches) et envoie photos, vidéos et messages vocaux depuis son téléphone, sans compte. Ils passent par Cloudflare (`cloudflare/photos-famille`, avec les étapes de mise en ligne), puis `services/courrier.py` les récupère toutes les minutes. Photos et vidéos vont dans l'album « Reçues », les vocaux dans `static/audio/courrier`. `services/conversion.py` convertit vidéos et vocaux avec ffmpeg (module `imageio-ffmpeg`) ; une vidéo peut prendre plusieurs minutes et se prépare à part. Sur l'accueil et Ma famille, le visage de la personne arrive dans une bulle avec une enveloppe ; Manon ouvre l'envoi en grand et peut donner un cœur, qui s'affiche sur le téléphone du proche. Un vocal déjà écouté se réécoute dans Ma famille : toucher le visage dit le prénom, puis le dernier message. Depuis son lien, un proche peut aussi enregistrer « C'est Mamie ! » et « Coucou Manon ! », rangés avec les vocaux de Personnes. L'expéditeur est dans `envoi.de`, jamais dans `personnes`, qui dit qui est sur la photo. À activer sur un seul PC, avec `FAMILLE_URL` et `FAMILLE_CLE` dans le `.env`.
 
 Une route qui fait `load_data()` puis `save_data()` doit porter `@exclusif` (`services/storage.py`), sinon elle peut effacer une photo qui arrive au même moment.
 

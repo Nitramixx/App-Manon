@@ -1,21 +1,30 @@
 /* La boîte aux lettres de Manon.
  *
- * Un proche ouvre son lien (/p/<jeton>), choisit des photos, les envoie. Le PC de
- * Manon vient les chercher (/pc/..., avec la clé PC_CLE) et renvoie « arrivée »,
+ * Un proche ouvre son lien (/p/<jeton>), envoie des photos, des vidéos, des messages
+ * vocaux, ou prête sa voix à l'app (« Coucou Manon ! »). Le PC de Manon vient les chercher (/pc/..., avec la clé PC_CLE) et renvoie « arrivée »,
  * « vue » et « cœur », que le proche voit sur sa page.
  *
  * Tout tient dans un seul espace R2 (BOITE) :
  *   config/proches.json        [{ pid, nom, empreinte }], envoyé par le PC
- *   envois/<pid>/<id>          la photo d'origine
+ *   envois/<pid>/<id>          le fichier d'origine (une vidéo est effacée une fois arrivée)
  *   miniatures/<pid>/<id>      la petite image montrée au proche
- *   fiches/<pid>/<id>          vide ; l'état est dans ses métadonnées
- *   attente/<id>               vide ; présent tant que le PC n'a pas pris la photo
+ *   fiches/<pid>/<id>          vide ; le genre et l'état sont dans ses métadonnées
+ *   attente/<id>               vide ; présent tant que le PC n'a pas pris l'envoi
+ *   debuts/<pid>/<id>          vide ; une vidéo commencée, pour en limiter le nombre
  *
  * <id> commence par une date inversée : la liste R2, triée par nom, donne donc
  * d'abord les envois les plus récents.
  */
 
-export const TAILLE_MAX = 40 * 1024 * 1024;
+const MO = 1024 * 1024;
+/* Mêmes limites que TAILLES dans services/courrier.py et dans page.html. */
+export const TAILLES = { photo: 40 * MO, vocal: 20 * MO, video: 500 * MO };
+/* Cloudflare refuse plus de 100 Mo d'un coup : une vidéo part en morceaux. */
+export const MORCEAU = 16 * MO;
+export const VIDEOS_PAR_JOUR = 10;
+/* Les phrases que l'app sait déjà faire dire à un proche (services/voix_famille.py). */
+const LIGNES = ["prenom", "coucou"];
+const GENRES = { image: "photo", audio: "vocal", video: "video" };
 export const MINIATURE_MAX = 200 * 1024;
 export const ENVOIS_PAR_JOUR = 200;
 const ENVOIS_AFFICHES = 40;
@@ -77,7 +86,7 @@ function pageHtml(page) {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy":
         `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-        "img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; " +
+        "img-src 'self' blob:; media-src blob:; connect-src 'self'; manifest-src 'self'; " +
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     },
   });
@@ -93,47 +102,100 @@ async function etat(boite, proche) {
     const id = objet.key.split("/").pop();
     const meta = objet.customMetadata || {};
     const atteint = ["illisible", "coeur", "vu", "recu"].find((nom) => meta[nom]) || "envoye";
-    return { id, date: dateDe(id), etat: atteint };
+    return { id, date: dateDe(id), etat: atteint, genre: meta.genre || "photo", ligne: meta.ligne };
   });
   return json({ nom: proche.nom, maintenant: Date.now(), envois });
 }
 
-async function tropDEnvois(boite, pid) {
-  const liste = await boite.list({ prefix: `fiches/${pid}/`, limit: ENVOIS_PAR_JOUR });
-  const dernier = liste.objects[ENVOIS_PAR_JOUR - 1];
+async function tropDEnvois(boite, prefixe, maximum) {
+  const liste = await boite.list({ prefix: prefixe, limit: maximum });
+  const dernier = liste.objects[maximum - 1];
   return !!dernier && dateDe(dernier.key.split("/").pop()) > Date.now() - JOUR;
 }
 
 function tailleAnnoncee(request, max) {
   const taille = Number(request.headers.get("Content-Length"));
   if (!Number.isInteger(taille) || taille <= 0) return { refus: erreur(411, "Taille du fichier inconnue.") };
-  if (taille > max) return { refus: erreur(413, "Cette photo est trop lourde.") };
+  if (taille > max) return { refus: erreur(413, "Ce fichier est trop lourd.") };
   return { taille };
 }
 
-async function recevoirPhoto(boite, proche, id, request) {
-  if (Math.abs(dateDe(id) - Date.now()) > 2 * JOUR) return erreur(400, "Date d'envoi invalide.");
-  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
-  if (!/^image\/[a-z0-9.+-]+$/.test(type) || type === "image/svg+xml") {
-    return erreur(415, "Ce fichier n'est pas une photo.");
-  }
-  const { taille, refus } = tailleAnnoncee(request, TAILLE_MAX);
+const dateValide = (id) => Math.abs(dateDe(id) - Date.now()) <= 2 * JOUR;
+
+function genreDe(type) {
+  const trouve = /^(image|audio|video)\/[a-z0-9.+-]+$/.exec(type);
+  return trouve && type !== "image/svg+xml" ? GENRES[trouve[1]] : null;
+}
+const typeSimple = (brut) => String(brut || "").split(";")[0].trim().toLowerCase();
+
+/* En dernier : le PC ne voit l'envoi qu'une fois complet. Un nouvel essai du téléphone,
+ * après une coupure, repasse ici sans créer de doublon. */
+async function mettreEnAttente(boite, proche, id, fiche, meta) {
+  if (fiche && (fiche.customMetadata || {}).recu) return;
+  await boite.put(`attente/${id}`, "", { customMetadata: { pid: proche.pid, ...meta } });
+}
+
+const TROP = "Beaucoup d'envois aujourd'hui ! La suite pourra partir demain.";
+
+async function recevoirFichier(boite, proche, id, request) {
+  if (!dateValide(id)) return erreur(400, "Date d'envoi invalide.");
+  const type = typeSimple(request.headers.get("Content-Type"));
+  const genre = genreDe(type);
+  if (genre !== "photo" && genre !== "vocal") return erreur(415, "Ce fichier n'est ni une photo ni un vocal.");
+  const ligne = request.headers.get("X-Ligne");
+  if (ligne && (genre !== "vocal" || !LIGNES.includes(ligne))) return erreur(400, "Phrase inconnue.");
+  const { taille, refus } = tailleAnnoncee(request, TAILLES[genre]);
   if (refus) return refus;
 
   const cleFiche = `fiches/${proche.pid}/${id}`;
-  const dejaLa = await boite.head(cleFiche);
-  if (!dejaLa) {
-    if (await tropDEnvois(boite, proche.pid)) {
-      return erreur(429, "Beaucoup de photos aujourd'hui ! La suite pourra partir demain.");
-    }
+  const deja = await boite.head(cleFiche);
+  const classement = ligne ? { genre, ligne } : { genre };
+  if (!deja) {
+    if (await tropDEnvois(boite, `fiches/${proche.pid}/`, ENVOIS_PAR_JOUR)) return erreur(429, TROP);
     await boite.put(`envois/${proche.pid}/${id}`, request.body, { httpMetadata: { contentType: type } });
-    await boite.put(cleFiche, "", { customMetadata: {} });
+    await boite.put(cleFiche, "", { customMetadata: classement });
   }
-  // En dernier : le PC ne voit la photo qu'une fois complète. Un nouvel essai du
-  // téléphone, après une coupure, repasse ici sans créer de doublon.
-  if (!dejaLa || !(dejaLa.customMetadata || {}).recu) {
-    await boite.put(`attente/${id}`, "", { customMetadata: { pid: proche.pid, type, taille: String(taille) } });
+  await mettreEnAttente(boite, proche, id, deja, { ...classement, type, taille: String(taille) });
+  return json({ ok: true }, 201);
+}
+
+/* ---- Vidéo : commencer, envoyer chaque morceau, terminer ---- */
+
+async function commencerVideo(boite, proche, id, request) {
+  if (!dateValide(id)) return erreur(400, "Date d'envoi invalide.");
+  const demande = await request.json();
+  const type = typeSimple(demande.type);
+  if (genreDe(type) !== "video") return erreur(415, "Ce fichier n'est pas une vidéo.");
+  if (!(demande.taille > 0 && demande.taille <= TAILLES.video)) return erreur(413, "Cette vidéo est trop lourde.");
+  if (await tropDEnvois(boite, `debuts/${proche.pid}/`, VIDEOS_PAR_JOUR)) return erreur(429, TROP);
+  await boite.put(`debuts/${proche.pid}/${id}`, "");
+  const envoi = await boite.createMultipartUpload(`envois/${proche.pid}/${id}`, { httpMetadata: { contentType: type } });
+  return json({ suivi: envoi.uploadId, morceau: MORCEAU }, 201);
+}
+
+async function recevoirMorceau(boite, proche, id, numero, request) {
+  const suivi = new URL(request.url).searchParams.get("suivi") || "";
+  if (!(numero >= 1 && numero <= Math.ceil(TAILLES.video / MORCEAU))) return erreur(400, "Morceau invalide.");
+  const { refus } = tailleAnnoncee(request, MORCEAU);
+  if (refus) return refus;
+  const partie = await boite.resumeMultipartUpload(`envois/${proche.pid}/${id}`, suivi).uploadPart(numero, request.body);
+  return json({ partNumber: partie.partNumber, etag: partie.etag }, 201);
+}
+
+async function terminerVideo(boite, proche, id, request) {
+  const { suivi, parties } = await request.json();
+  const cleFiche = `fiches/${proche.pid}/${id}`;
+  const cleEnvoi = `envois/${proche.pid}/${id}`;
+  const deja = await boite.head(cleFiche);
+  if (deja && deja.customMetadata.recu) return json({ ok: true });
+  let video = await boite.head(cleEnvoi);     // déjà assemblée si la réponse s'est perdue
+  if (!video) {
+    await boite.resumeMultipartUpload(cleEnvoi, String(suivi)).complete(parties);
+    video = await boite.head(cleEnvoi);
   }
+  if (!deja) await boite.put(cleFiche, "", { customMetadata: { genre: "video" } });
+  const type = (video.httpMetadata || {}).contentType || "video/mp4";
+  await mettreEnAttente(boite, proche, id, deja, { genre: "video", type, taille: String(video.size) });
   return json({ ok: true }, 201);
 }
 
@@ -141,7 +203,7 @@ async function recevoirMiniature(boite, proche, id, request) {
   if (request.headers.get("Content-Type") !== "image/jpeg") return erreur(415, "Miniature JPEG attendue.");
   const { refus } = tailleAnnoncee(request, MINIATURE_MAX);
   if (refus) return refus;
-  if (!(await boite.head(`fiches/${proche.pid}/${id}`))) return erreur(404, "Photo inconnue.");
+  if (!(await boite.head(`fiches/${proche.pid}/${id}`))) return erreur(404, "Envoi inconnu.");
   await boite.put(`miniatures/${proche.pid}/${id}`, request.body, { httpMetadata: { contentType: "image/jpeg" } });
   return json({ ok: true }, 201);
 }
@@ -157,7 +219,7 @@ async function montrerMiniature(boite, proche, id) {
 function manifeste(jeton) {
   return new Response(
     JSON.stringify({
-      name: "Photos pour Manon",
+      name: "Pour Manon",
       short_name: "Manon",
       start_url: `/p/${jeton}`,
       scope: `/p/${jeton}`,
@@ -171,7 +233,7 @@ function manifeste(jeton) {
 }
 
 async function coteProche(request, boite, morceaux, page) {
-  const [jeton, quoi, id] = morceaux;
+  const [jeton, quoi, id, suite] = morceaux;
   const proche = await trouverProche(boite, jeton || "");
   const lecture = request.method === "GET";
   if (!proche) {
@@ -185,7 +247,10 @@ async function coteProche(request, boite, morceaux, page) {
   if (quoi === "etat" && lecture) return etat(boite, proche);
   if (quoi === "manifeste" && lecture) return manifeste(jeton);
   if (id && RE_ID.test(id)) {
-    if (quoi === "envois" && request.method === "PUT") return recevoirPhoto(boite, proche, id, request);
+    if (quoi === "envois" && request.method === "PUT") return recevoirFichier(boite, proche, id, request);
+    if (quoi === "videos" && request.method === "POST" && !suite) return commencerVideo(boite, proche, id, request);
+    if (quoi === "videos" && request.method === "POST" && suite === "fin") return terminerVideo(boite, proche, id, request);
+    if (quoi === "videos" && request.method === "PUT") return recevoirMorceau(boite, proche, id, Number(suite), request);
     if (quoi === "miniatures" && request.method === "PUT") return recevoirMiniature(boite, proche, id, request);
     if (quoi === "miniatures" && lecture) return montrerMiniature(boite, proche, id);
   }
@@ -196,11 +261,14 @@ async function coteProche(request, boite, morceaux, page) {
 
 async function attente(boite) {
   const liste = await boite.list({ prefix: "attente/", limit: 100, include: ["customMetadata"] });
-  // Du plus ancien au plus récent : les photos arrivent dans l'ordre d'envoi.
+  // Du plus ancien au plus récent : les envois arrivent dans l'ordre d'envoi.
   const envois = liste.objects.reverse().map((objet) => {
     const id = objet.key.slice("attente/".length);
     const meta = objet.customMetadata;
-    return { id, pid: meta.pid, type: meta.type, taille: Number(meta.taille), date: dateDe(id) };
+    return {
+      id, pid: meta.pid, type: meta.type, taille: Number(meta.taille), date: dateDe(id),
+      genre: meta.genre || "photo", ligne: meta.ligne,
+    };
   });
   return json({ envois });
 }
@@ -216,6 +284,7 @@ async function noterEtats(boite, request) {
         `attente/${ligne.id}`,
         `envois/${ligne.pid}/${ligne.id}`,
         `miniatures/${ligne.pid}/${ligne.id}`,
+        `debuts/${ligne.pid}/${ligne.id}`,
         cle,
       ]);
       continue;
@@ -225,6 +294,8 @@ async function noterEtats(boite, request) {
       const meta = { ...fiche.customMetadata };
       for (const nom of ETATS) if (ligne[nom]) meta[nom] = "1";
       await boite.put(cle, "", { customMetadata: meta });
+      // Les vidéos rempliraient vite les 10 Go gratuits, et le PC a sa copie.
+      if (ligne.recu && meta.genre === "video") await boite.delete(`envois/${ligne.pid}/${ligne.id}`);
     }
     if (ligne.recu || ligne.illisible) await boite.delete(`attente/${ligne.id}`);
   }
@@ -258,7 +329,7 @@ async function cotePc(request, env, morceaux) {
   if (quoi === "proches" && request.method === "PUT") return noterProches(boite, request);
   if (quoi === "envois" && request.method === "GET" && RE_PID.test(pid || "") && RE_ID.test(id || "")) {
     const objet = await boite.get(`envois/${pid}/${id}`);
-    if (!objet) return erreur(404, "Photo absente.");
+    if (!objet) return erreur(404, "Fichier absent.");
     return new Response(objet.body, {
       headers: { ...SECURITE, "Content-Type": "application/octet-stream", "Content-Length": String(objet.size) },
     });

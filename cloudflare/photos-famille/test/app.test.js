@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { creer, ENVOIS_PAR_JOUR, TAILLE_MAX } from "../src/app.js";
+import { creer, ENVOIS_PAR_JOUR, MORCEAU, TAILLES, VIDEOS_PAR_JOUR } from "../src/app.js";
 
 const JETON = "a".repeat(32);
 const AUTRE = "b".repeat(32);
@@ -13,9 +13,27 @@ const empreinte = (t) => createHash("sha256").update(t).digest("hex");
 
 class FauxR2 {
   objets = new Map();
+  suivis = new Map();
   async put(cle, corps, options = {}) {
     const octets = new Uint8Array(await new Response(corps).arrayBuffer());
-    this.objets.set(cle, { key: cle, size: octets.length, octets, customMetadata: options.customMetadata || {} });
+    this.objets.set(cle, { key: cle, size: octets.length, octets, httpMetadata: options.httpMetadata, customMetadata: options.customMetadata || {} });
+  }
+  async createMultipartUpload(cle, options) {
+    this.suivis.set(cle + "|s1", { options, parties: new Map() });
+    return { uploadId: "s1" };
+  }
+  resumeMultipartUpload(cle, suivi) {
+    const envoi = this.suivis.get(cle + "|" + suivi);
+    return {
+      uploadPart: async (numero, corps) => {
+        envoi.parties.set(numero, await new Response(corps).text());
+        return { partNumber: numero, etag: "e" + numero };
+      },
+      complete: async (parties) => {
+        await this.put(cle, parties.map((p) => envoi.parties.get(p.partNumber)).join(""), envoi.options);
+        this.suivis.delete(cle + "|" + suivi);
+      },
+    };
   }
   async head(cle) { return this.objets.get(cle) || null; }
   async get(cle) {
@@ -98,7 +116,7 @@ test("lien inconnu ou coupé", async () => {
 test("ce qui est refusé à l'envoi", async () => {
   assert.equal((await photo(id(), JETON, { "Content-Type": "text/html" })).status, 415);
   assert.equal((await photo(id(), JETON, { "Content-Type": "image/svg+xml" })).status, 415);
-  assert.equal((await photo(id(), JETON, { "Content-Length": String(TAILLE_MAX + 1) })).status, 413);
+  assert.equal((await photo(id(), JETON, { "Content-Length": String(TAILLES.photo + 1) })).status, 413);
   assert.equal((await photo(id(0, Date.now() - 10 * 86400e3))).status, 400);
   assert.equal((await photo("nimporte")).status, 404);
   assert.deepEqual(await etats(), []);
@@ -122,4 +140,46 @@ test("retirer une photo l'efface partout", async () => {
   await photo(a);
   await pc("POST", "etats", [{ id: a, pid: PID, retire: true }]);
   assert.deepEqual([...env.BOITE.objets.keys()], ["config/proches.json"]);
+});
+
+const envoyerJson = (chemin, corps) => appel("POST", `/p/${JETON}/${chemin}`, JSON.stringify(corps));
+
+test("une vidéo part en morceaux, puis l'original s'efface une fois arrivée", async () => {
+  const a = id();
+  const debut = await envoyerJson(`videos/${a}`, { type: "video/quicktime", taille: 10 });
+  const { suivi, morceau } = await debut.json();
+  assert.equal(morceau, MORCEAU);
+  const parties = [];
+  for (const [n, bout] of ["12345", "67890"].entries()) {
+    const r = await appel("PUT", `/p/${JETON}/videos/${a}/${n + 1}?suivi=${suivi}`, bout);
+    parties.push(await r.json());
+  }
+  assert.deepEqual(await etats(), []);                      // rien avant la fin
+  assert.equal((await envoyerJson(`videos/${a}/fin`, { suivi, parties })).status, 201);
+  assert.equal((await envoyerJson(`videos/${a}/fin`, { suivi, parties })).status, 201);   // réponse perdue
+  const { envois } = await (await pc("GET", "attente")).json();
+  assert.equal(envois.length, 1);
+  assert.deepEqual([envois[0].genre, envois[0].type, envois[0].taille], ["video", "video/quicktime", 10]);
+  assert.equal(await (await pc("GET", `envois/${PID}/${a}`)).text(), "1234567890");
+  await pc("POST", "etats", [{ id: a, pid: PID, recu: true }]);
+  assert.equal(await env.BOITE.head(`envois/${PID}/${a}`), null);
+  assert.deepEqual(await etats(), ["recu"]);
+});
+
+test("limites des vidéos", async () => {
+  assert.equal((await envoyerJson(`videos/${id()}`, { type: "video/mp4", taille: TAILLES.video + 1 })).status, 413);
+  assert.equal((await envoyerJson(`videos/${id()}`, { type: "image/png", taille: 5 })).status, 415);
+  assert.equal((await photo(id(), JETON, { "Content-Type": "video/mp4" })).status, 415);
+  for (let i = 0; i < VIDEOS_PAR_JOUR; i++) {
+    assert.equal((await envoyerJson(`videos/${id(i)}`, { type: "video/mp4", taille: 5 })).status, 201);
+  }
+  assert.equal((await envoyerJson(`videos/${id(99)}`, { type: "video/mp4", taille: 5 })).status, 429);
+});
+
+test("un message vocal et une phrase prêtée à l'app", async () => {
+  await photo(id(1), JETON, { "Content-Type": "audio/webm;codecs=opus" });
+  await photo(id(0), JETON, { "Content-Type": "audio/mp4", "X-Ligne": "coucou" });
+  assert.equal((await photo(id(2), JETON, { "Content-Type": "audio/mp4", "X-Ligne": "autre" })).status, 400);
+  const { envois } = await (await pc("GET", "attente")).json();
+  assert.deepEqual(envois.map((e) => [e.genre, e.ligne]), [["vocal", undefined], ["vocal", "coucou"]]);
 });

@@ -1,6 +1,7 @@
 /* Ma famille : nuage 3D de visages qui flottent comme des bulles.
  * - La souris ou le doigt font des vagues qui écartent les visages.
  * - Toucher un visage : il grossit et dit son prénom (« C'est Mamie ! »).
+ *   Son dernier message vocal suit, s'il y en a un ; toucher à côté l'arrête.
  * - De temps en temps un visage grossit et dit « Coucou Manon ! »
  *   (avec sa propre voix si elle a été enregistrée, sinon en silence).
  * Un seul canvas, pas de bibliothèque. Un seul son à la fois via ManonVoix.
@@ -78,6 +79,8 @@
   var ang = 0, tilt = 0, rip = [], lastRip = { x: -999, y: -999 }, hover = null, hl = null;
   var ptr = { x: -999, y: -999, px: -999, py: -999, dans: false };
   var prochain = performance.now() + 5000;
+  var message = false;   // un message vocal joue : personne ne lui coupe la parole
+  var appuis = 0;   // un nouvel appui annule le message qui allait suivre
 
   function pos(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   cv.addEventListener("pointermove", function (e) {
@@ -94,10 +97,16 @@
     var q = pos(e);
     rip.push({ x: q[0], y: q[1], t: 0, big: 1 });
     var it = pick(q[0], q[1]);
-    if (!it) return;
+    var v = voix(), appui = ++appuis;
+    message = false;
+    if (!it) { if (v) v.stop(); return; }
     montrer(it, "C'est " + it.p.nom + " !");
-    var v = voix();
-    if (v) v.sayPrenom(it.p.nom, "coucou");
+    if (!v) return;
+    v.sayPrenom(it.p.nom, "coucou").then(function () {
+      if (appui !== appuis || !it.p.message) return;
+      message = true;
+      v.play(it.p.message).then(function () { if (appui === appuis) message = false; });
+    });
   });
 
   function pick(x, y) {
@@ -195,7 +204,7 @@
     var tt = ptr.dans ? (ptr.y / H - 0.5) * 0.35 : 0;
     tilt += (tt - tilt) * dt * 2;
     if (entreeFinie && !accueilli) accueillir();
-    else if (entreeFinie && now > prochain && !hl) coucou();
+    else if (entreeFinie && now > prochain && !hl && !message) coucou();
 
     var cx = W / 2, cy = H * 0.5, R = Math.min(W * 0.42, H * 0.6);
     var ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);

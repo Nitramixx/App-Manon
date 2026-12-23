@@ -340,12 +340,8 @@ def photo_viewer(tag_name):
 @app.route('/videos')
 def videos_menu():
     data = load_data()
-    # On tente de récupérer les thèmes définis explicitement pour les vidéos.
-    # Si aucun n'est présent, on retombe sur la logique générique qui cherche
-    # les tags utilisés dans les fichiers (via get_themes_for_category).
-    themes = data.get('video_themes', [])
-    if not themes:
-        themes = get_themes_for_category(data, 'video')
+    # Comme pour les photos : seulement les albums qui contiennent une vidéo.
+    themes = get_themes_for_category(data, 'video')
     return render_template('videos_menu.html', albums=themes)
 
 @app.route('/videos/tag/<tag_name>')

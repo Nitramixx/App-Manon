@@ -1,4 +1,4 @@
-/* Une photo d'un proche attend Manon : son visage arrive dans une bulle, avec une
+/* Une photo, une vidéo ou un vocal d'un proche attend Manon : son visage arrive dans une bulle, avec une
  * enveloppe, et reste là jusqu'à ce qu'elle la touche. Accueil et Ma famille.
  * La voix l'annonce une fois par lettre (« Mamie t'a envoyé une photo ! »).
  */

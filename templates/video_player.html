@@ -33,7 +33,7 @@
         {% endif %}
     </div>
 
-    <h3 style="margin-top: 10px;">{{ video.title }}</h3>
+    <h3 style="margin-top: 10px;">{{ video.envoi.de if video.envoi else video.title }}</h3>
 
 </div>
 
