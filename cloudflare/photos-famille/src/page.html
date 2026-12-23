@@ -91,7 +91,21 @@
   .envoyees small { color: var(--doux); font-size: 1rem; }
   .aimee { background: #ffe4ec !important; }
   .aimee strong { color: var(--rose-fort); font-size: 1.2rem; }
-  details { margin-top: 36px; color: var(--doux); }
+  .pied { margin-top: 36px; text-align: center; }
+  dialog {
+    width: min(420px, calc(100% - 32px)); max-height: calc(100% - 24px); padding: 18px 18px 8px; overflow: auto;
+    border: 0; border-radius: 28px; background: var(--fond); color: var(--encre); text-align: center;
+  }
+  dialog::backdrop { background: rgba(74, 43, 58, .55); }
+  dialog img { width: 60px; height: 60px; border-radius: 15px; }
+  dialog h2 { margin: 8px 0 4px; font-size: 1.4rem; line-height: 1.2; text-wrap: balance; outline: none; }
+  dialog ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: pas; display: grid; gap: 8px; text-align: left; }
+  dialog li { counter-increment: pas; display: flex; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--blanc); }
+  dialog li::before {
+    content: counter(pas); flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--rose);
+    font-weight: 900; line-height: 1.8em; text-align: center;
+  }
+  dialog .signe { width: 1.3em; height: 1.3em; vertical-align: -.25em; fill: none; stroke: var(--rose-fort); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
   details p { margin: 6px 0; }
 </style>
@@ -123,13 +137,20 @@
     <div id="groupes"></div>
   </section>
 
-  <details>
-    <summary>Garder cette page sur mon téléphone</summary>
-    <p><b>iPhone :</b> bouton Partager, puis « Sur l'écran d'accueil ».</p>
-    <p><b>Android :</b> menu ⋮, puis « Ajouter à l'écran d'accueil ».</p>
-    <p>Ce lien est personnel : ce que tu envoies ici arrive chez Manon avec ton prénom.</p>
-  </details>
+  <div class="pied">
+    <button type="button" class="lien" id="garder">Garder cette page sur mon téléphone</button>
+    <p class="aide">Ce lien est personnel : ce que tu envoies ici arrive chez Manon avec ton prénom.</p>
+  </div>
 </main>
+
+<dialog id="accueil" aria-labelledby="accueil-titre">
+  <img src="/icone.png" alt="">
+  <h2 id="accueil-titre" tabindex="-1" autofocus>Garde Manon sur ton écran d'accueil</h2>
+  <p class="aide">Tu ouvriras cette page d'un geste, sans chercher le lien.</p>
+  <div id="accueil-etapes"></div>
+  <button type="button" class="second" id="accueil-tard">Plus tard</button>
+  <button type="button" class="lien" id="accueil-jamais">Ne plus me demander</button>
+</dialog>
 
 <script nonce="__NONCE__">
 (function () {
@@ -557,6 +578,114 @@
     montrerPhrase(prochaine());
   }
 
+  /* ---- Garder la page sur l'écran d'accueil ---- */
+  var PARTAGER = "@partager";   // remplacé par le dessin du bouton Partager
+  var agent = navigator.userAgent;
+  var iphone = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  var android = /Android/.test(agent);
+  var installer = null;         // la fenêtre d'installation d'Android, quand le navigateur la propose
+  var dejaPropose = false;
+
+  /* « Ne plus me demander », ou le jour où on l'a proposé : une fois par jour au plus. */
+  function memoire(valeur) {
+    try {
+      if (valeur) localStorage.setItem("manon_accueil", valeur);
+      return localStorage.getItem("manon_accueil") || "";
+    } catch (e) { return ""; }
+  }
+
+  function dejaInstallee() {
+    return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  }
+
+  function etapesAccueil() {
+    // Messenger, Instagram… ouvrent les liens dans leur propre fenêtre, sans cette option.
+    if (/FBAN|FBAV|Instagram|; wv\)/.test(agent)) {
+      return ["Ouvre d'abord cette page dans " + (iphone ? "Safari" : "Chrome") + ", avec le menu de cette fenêtre.",
+        "Touche ensuite « Garder cette page sur mon téléphone », tout en bas."];
+    }
+    if (iphone) {
+      return ["Touche Partager " + PARTAGER + ". Si tu ne le vois pas, touche d'abord les trois points •••.",
+        "Descends et touche « Sur l'écran d'accueil ».", "Touche « Ajouter »."];
+    }
+    if (/SamsungBrowser/.test(agent)) {
+      return ["Touche le menu ☰, en bas à droite.", "Touche « Ajouter la page à », puis « Écran d'accueil ».", "Touche « Ajouter »."];
+    }
+    if (android) {
+      return ["Touche le menu ⋮, en haut à droite.", "Touche « Ajouter à l'écran d'accueil ».", "Touche « Installer » ou « Ajouter »."];
+    }
+    return ["Ouvre ton lien sur ton téléphone.", "Touche « Garder cette page sur mon téléphone », tout en bas."];
+  }
+
+  function dessinPartager() {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), trait = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "signe"); svg.setAttribute("aria-hidden", "true");
+    trait.setAttribute("d", "M12 15V3M8 7l4-4 4 4M8 11H5v10h14V11h-3");
+    svg.appendChild(trait);
+    return svg;
+  }
+
+  function dessinerAccueil() {
+    var zone = $("accueil-etapes");
+    zone.textContent = "";
+    if (installer) {
+      zone.appendChild(bouton("envoyer", "Installer", function () {
+        var demande = installer;
+        installer = null;       // le navigateur n'accepte de l'ouvrir qu'une fois
+        fermerAccueil();
+        demande.prompt();
+      }));
+      return;
+    }
+    var liste = document.createElement("ol");
+    etapesAccueil().forEach(function (etape) {
+      var li = document.createElement("li"), texte = document.createElement("span"), bouts = etape.split(PARTAGER);
+      texte.append(bouts[0]);
+      if (bouts.length > 1) texte.append(dessinPartager(), bouts[1]);
+      li.appendChild(texte);
+      liste.appendChild(li);
+    });
+    zone.appendChild(liste);
+  }
+
+  /* `propose` : la page l'ouvre d'elle-même, on peut donc lui dire de ne plus le faire. */
+  function ouvrirAccueil(propose) {
+    var boite = $("accueil");
+    if (boite.open) return;
+    $("accueil-tard").textContent = propose ? "Plus tard" : "Fermer";
+    $("accueil-jamais").hidden = !propose;
+    dessinerAccueil();
+    if (boite.showModal) boite.showModal(); else boite.setAttribute("open", "");
+  }
+
+  function fermerAccueil() {
+    var boite = $("accueil");
+    if (boite.close) boite.close(); else boite.removeAttribute("open");
+  }
+
+  /* Seulement sur un téléphone, et jamais par-dessus un envoi ou un enregistrement. */
+  function proposerAccueil() {
+    var jour = new Date().toDateString(), vu = memoire();
+    if (dejaPropose || !(iphone || android) || dejaInstallee() || vu === "jamais" || vu === jour) return;
+    dejaPropose = true;
+    setTimeout(function () {
+      if (choix.length || enCours || enregistre || document.querySelector(".vocal audio")) return;
+      memoire(jour);
+      ouvrirAccueil(true);
+    }, 1500);
+  }
+
+  $("garder").addEventListener("click", function () { ouvrirAccueil(false); });
+  $("garder").hidden = dejaInstallee();
+  $("accueil-tard").addEventListener("click", fermerAccueil);
+  $("accueil-jamais").addEventListener("click", function () { memoire("jamais"); fermerAccueil(); });
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installer = e;
+    if ($("accueil").open) dessinerAccueil();
+  });
+  window.addEventListener("appinstalled", function () { memoire("jamais"); installer = null; fermerAccueil(); });
+
   /* ---- Suivre ---- */
   var ICONES = { photo: "📷", video: "🎬", vocal: "🎤" };
   function phraseEtat(e) {
@@ -608,6 +737,7 @@
       prenom = data.nom;
       prises = data.prises || {};
       dessinerPhrases();
+      proposerAccueil();
       var cle = JSON.stringify(data.envois);
       if (cle !== affiche) { affiche = cle; dessinerSuivi(data.envois); }
     } catch (e) { /* hors ligne : on réessaie au prochain passage */ }

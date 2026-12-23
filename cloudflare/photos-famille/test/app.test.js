@@ -210,4 +210,5 @@ test("refaire une phrase remplace la prise d'avant", async () => {
 test("la page reçoit la liste des phrases", async () => {
   const html = await (await appel("GET", `/p/${JETON}`)).text();
   assert.ok(html.includes("Coucou Manon !") && !html.includes("__PHRASES__") && !html.includes("__NONCE__"));
+  assert.ok(html.includes("Ne plus me demander") && !/<(button|a)[^>]* on\w+=/.test(html));   // la CSP refuse les onclick
 });
