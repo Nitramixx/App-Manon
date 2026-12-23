@@ -41,7 +41,7 @@ Relancer d'abord l'app, puis, depuis ce dossier : `npx wrangler@4 deploy`. Les l
 
 ## Un seul PC à la fois
 
-Un envoi est donné au premier PC qui la demande, et la liste des liens vit dans son `database.json`. Remplir `FAMILLE_URL` et `FAMILLE_CLE` sur **un seul PC** : celui de Manon. Pour essayer d'abord sur un autre PC, y mettre les deux lignes, puis les retirer avant de créer les vrais liens chez Manon.
+Un envoi est donné au premier PC qui le demande, et la liste des liens vit dans son `database.json`. Remplir `FAMILLE_URL` et `FAMILLE_CLE` sur **un seul PC** : celui de Manon. Pour essayer d'abord sur un autre PC, y mettre les deux lignes, puis les retirer avant de créer les vrais liens chez Manon.
 
 ## Bon à savoir
 
