@@ -1,0 +1,10 @@
+{# Les trois pages d'un même sujet : `page` vaut proches, recus ou voix. #}
+<nav class="onglets" aria-label="Proches et voix">
+    {% for cle, titre, adresse in [
+        ('proches', 'Les proches', url_for('personnes.admin_personnes')),
+        ('recus', 'Reçus', url_for('courrier.admin_courrier')),
+        ('voix', "La voix de l'app", url_for('admin_extra.voices')),
+    ] %}
+    <a href="{{ adresse }}"{% if cle == page %} aria-current="page"{% endif %}>{{ titre }}</a>
+    {% endfor %}
+</nav>

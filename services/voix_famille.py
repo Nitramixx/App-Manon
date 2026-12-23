@@ -1,8 +1,6 @@
 """La voix des proches : une phrase de data/phrases_famille.json par fichier.
 
-Elles arrivent une par une depuis le lien de la personne (services/courrier.py), ou
-d'un dossier de vocaux WhatsApp : le plus ancien fichier devient alors la première
-phrase, le suivant la deuxième, et ainsi de suite.
+Elles arrivent une par une depuis le lien de la personne (services/courrier.py).
 """
 
 import io
@@ -17,7 +15,7 @@ from datetime import datetime
 
 from config_ia import BASE_DIR
 from services.catalog import word_slug
-from services.personnes import _clean, _key, parse_prenoms
+from services.personnes import _clean, _key
 
 # La liste partagée avec la page des proches (cloudflare/photos-famille), dans l'ordre
 # où la famille les enregistre. {prenom} est remplacé par le prénom de la personne.
@@ -33,7 +31,6 @@ LIGNES_COMPTER = frozenset(
 _BLANC = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1"
 FILTRE_PRISE = "{0},areverse,{0},areverse,loudnorm=I=-16:TP=-1.5:LRA=11".format(_BLANC)
 
-AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".opus", ".webm", ".aac", ".mpeg", ".mpga"}
 MAX_OCTETS = 12 * 1024 * 1024
 
 
@@ -44,10 +41,6 @@ class PriseInutilisable(ValueError):
 def lignes_pour(prenom):
     nom = _clean(prenom) or "quelqu'un"
     return [{"id": ligne_id, "text": texte.format(prenom=nom)} for ligne_id, texte in LIGNES]
-
-
-def lignes_affichees():
-    return [texte.format(prenom="[prénom]") for _ligne_id, texte in LIGNES]
 
 
 def audio_root():
@@ -154,15 +147,14 @@ def voix_pour_compter(prenom=None):
     return random.choice(series) if series else {}
 
 
-def compte_rendu(prenom):
-    manifest = _lire_manifest(prenom) or {}
-    items = manifest.get("items") if isinstance(manifest.get("items"), dict) else {}
-    return {
-        "ranges": sum(1 for ligne_id, _texte in LIGNES if ligne_id in items),
-        "total": len(LIGNES),
-        "erreurs": manifest.get("erreurs") if isinstance(manifest.get("erreurs"), list) else [],
-        "en_trop": manifest.get("en_trop") if isinstance(manifest.get("en_trop"), list) else [],
-    }
+def avancement(prises):
+    """[{titre, faites, total}] : où en est la personne, groupe par groupe. `prises` vient de prises_de."""
+    dites = {prise["id"] for prise in prises}
+    return [{
+        "titre": groupe["titre"],
+        "faites": sum(1 for phrase in groupe["phrases"] if phrase["id"] in dites),
+        "total": len(groupe["phrases"]),
+    } for groupe in GROUPES]
 
 
 def url_prise(prenom, ligne_id):
@@ -174,51 +166,6 @@ def url_prise(prenom, ligne_id):
 
 def _extension(name):
     return os.path.splitext(str(name or ""))[1].lower()
-
-
-def _audio(name):
-    return _extension(name) in AUDIO_EXT
-
-
-def repartir(prenom, entrees):
-    """Groupe les fichiers audio par personne.
-
-    Un dossier simple va au prénom indiqué. Un dossier qui contient un
-    sous-dossier par personne (Famille/Mamie/vocal.ogg) crée un groupe par
-    sous-dossier. Les autres fichiers sont ignorés, sans décaler l'ordre.
-    """
-    force = _clean(prenom)
-    groupes = {}
-    ignores = []
-    for entree in entrees or []:
-        name = os.path.basename(str(entree.get("name") or entree.get("chemin") or ""))
-        if not name or not _audio(name):
-            if name:
-                ignores.append(name)
-            continue
-        parts = [part for part in str(entree.get("chemin") or name).replace("\\", "/").split("/") if part and part != "."]
-        if len(parts) >= 3:
-            qui = _clean(parts[1])
-        else:
-            qui = force
-        if not qui:
-            ignores.append(name)
-            continue
-        groupes.setdefault(qui, []).append({
-            "name": name,
-            "mtime": _mtime(entree.get("mtime")),
-            "data": entree.get("data") or b"",
-        })
-    for qui, fichiers in groupes.items():
-        fichiers.sort(key=lambda item: (item["mtime"], item["name"].casefold()))
-    return groupes, ignores
-
-
-def _mtime(value):
-    try:
-        return int(float(value))
-    except (TypeError, ValueError):
-        return 0
 
 
 def ffmpeg_exe():
@@ -279,61 +226,6 @@ def _ffmpeg_vers_wav(exe, name, data, filtre=None):
             return handle.read()
 
 
-def importer(prenom, entrees, connus=None):
-    """Range les vocaux. L'ordre chronologique suit la liste des phrases."""
-    groupes, ignores = repartir(prenom, entrees)
-    if not groupes:
-        raise ValueError("Aucun vocal dans ce dossier. Indique un prénom, ou un sous-dossier par personne.")
-    canon = {}
-    for known in connus or []:
-        key = _key(known)
-        if key and key not in canon:
-            canon[key] = known
-    resultats = []
-    for qui, fichiers in groupes.items():
-        nom = parse_prenoms(qui, list(canon.values()) or None)
-        nom = nom[0] if nom else _clean(qui)
-        if not nom:
-            continue
-        canon.setdefault(_key(nom), nom)
-        resultats.append(_ranger(nom, fichiers))
-    if ignores and resultats:
-        resultats[0]["ignores"] = ignores
-    return resultats
-
-
-def _ranger(prenom, fichiers):
-    lignes = lignes_pour(prenom)
-    dossier, slug = _dossier(prenom)
-    os.makedirs(dossier, exist_ok=True)
-    # Un envoi incomplet ne doit pas effacer les phrases déjà enregistrées.
-    items = _items(prenom)
-    ranges = 0
-    erreurs = []
-    en_trop = []
-    for index, fichier in enumerate(fichiers):
-        if index >= len(lignes):
-            en_trop.append(fichier["name"])
-            continue
-        ligne = lignes[index]
-        try:
-            audio = convertir_en_wav(fichier["name"], fichier["data"])
-        except ValueError as exc:
-            erreurs.append({"fichier": fichier["name"], "ligne": ligne["text"], "message": str(exc)})
-            continue
-        items[ligne["id"]] = _ecrire_wav(dossier, ligne, audio, fichier["name"], fichier["mtime"])
-        ranges += 1
-    _ecrire_manifest(prenom, items, erreurs, en_trop)
-    return {
-        "prenom": prenom,
-        "ranges": ranges,
-        "total": len(lignes),
-        "erreurs": erreurs,
-        "en_trop": en_trop,
-        "ignores": [],
-    }
-
-
 def _items(prenom):
     items = (_lire_manifest(prenom) or {}).get("items")
     return dict(items) if isinstance(items, dict) else {}
@@ -349,15 +241,13 @@ def _ecrire_wav(dossier, ligne, audio, source, mtime):
     return {"text": ligne["text"], "file": filename, "source": source, "mtime": mtime}
 
 
-def _ecrire_manifest(prenom, items, erreurs, en_trop):
+def _ecrire_manifest(prenom, items):
     dossier, slug = _dossier(prenom)
     manifest = {
         "prenom": prenom,
         "slug": slug,
         "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "items": items,
-        "erreurs": erreurs,
-        "en_trop": en_trop,
     }
     path = os.path.join(dossier, "manifest.json")
     tmp = path + ".tmp"
@@ -381,27 +271,6 @@ def enregistrer_prise(prenom, ligne_id, data):
     except ValueError as exc:
         raise PriseInutilisable(str(exc)) from exc
     os.makedirs(dossier, exist_ok=True)
-    avant = _lire_manifest(prenom) or {}
     items = _items(prenom)
     items[ligne_id] = _ecrire_wav(dossier, ligne, audio, "téléphone", int(datetime.now().timestamp()))
-    _ecrire_manifest(prenom, items, avant.get("erreurs") or [], avant.get("en_trop") or [])
-
-
-def resume(resultats):
-    morceaux = []
-    for item in resultats or []:
-        morceaux.append("{} : {} {} sur {}.".format(
-            item["prenom"],
-            item["ranges"],
-            "vocal" if item["ranges"] == 1 else "vocaux",
-            item["total"],
-        ))
-        if item.get("en_trop"):
-            morceaux.append("{} fichier{} en trop, non attribués.".format(
-                len(item["en_trop"]), "s" if len(item["en_trop"]) != 1 else ""
-            ))
-        for erreur in item.get("erreurs") or []:
-            morceaux.append("{} n'a pas été rangé ({}) : {}.".format(
-                erreur["fichier"], erreur["ligne"], erreur["message"]
-            ))
-    return " ".join(morceaux)
+    _ecrire_manifest(prenom, items)

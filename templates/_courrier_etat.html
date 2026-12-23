@@ -1,0 +1,25 @@
+{# Ce qui empêche le courrier d'arriver, et le dernier passage. Variables : courrier.sante() et `page`. #}
+{% if manque %}
+<p class="flash error">
+    À compléter dans le fichier <code>.env</code> : {{ manque|join(', ') }}.
+    Les étapes sont dans <code>cloudflare/photos-famille/README.md</code>.
+</p>
+{% elif etat.erreur %}
+<p class="flash error">{{ etat.erreur }}</p>
+{% endif %}
+{% if not heic_ok %}
+<p class="flash error">Les photos d'iPhone au format HEIC attendent : il manque le module <code>pillow-heif</code>. Relance l'app avec internet, le lanceur l'installe.</p>
+{% endif %}
+{% if not ffmpeg_ok %}
+<p class="flash error">Les vidéos et les vocaux attendent : il manque le module <code>imageio-ffmpeg</code>. Relance l'app avec internet, le lanceur l'installe.</p>
+{% endif %}
+{% if etat.erreur_video %}
+<p class="flash error">Une vidéo n'est pas passée ({{ etat.erreur_video }}). L'app réessaiera dans une demi-heure.</p>
+{% endif %}
+{% if not manque %}
+<form method="post" action="{{ url_for('courrier.relever') }}" class="courrier-etat">
+    <input type="hidden" name="page" value="{{ page }}">
+    <span class="muted">Dernier passage : {{ etat.dernier or 'pas encore' }}. L'app regarde toutes les minutes.{% if etat.videos %} Une vidéo se prépare en ce moment.{% endif %}</span>
+    <button type="submit" class="btn">Regarder maintenant</button>
+</form>
+{% endif %}

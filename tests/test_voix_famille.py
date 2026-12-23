@@ -1,4 +1,4 @@
-"""Les vocaux d'un dossier suivent l'ordre chronologique des phrases."""
+"""La voix des proches : qui sait dire quoi, et où l'app la joue."""
 
 import io
 import json
@@ -6,7 +6,6 @@ import random
 import wave
 
 from services import voix_famille
-from services.personnes import _key
 
 
 def _wav(seconds=0.2):
@@ -19,45 +18,9 @@ def _wav(seconds=0.2):
     return buffer.getvalue()
 
 
-def test_le_plus_ancien_prend_la_premiere_phrase(tmp_path, monkeypatch):
-    monkeypatch.setenv("MANON_PERSONNES_AUDIO", str(tmp_path))
-    monkeypatch.setattr(voix_famille, "ffmpeg_exe", lambda: "")
-    audio = _wav()
-    resultats = voix_famille.importer("mamie", [
-        {"name": "recent.wav", "chemin": "Vocaux/recent.wav", "mtime": 30, "data": audio},
-        {"name": "note.txt", "chemin": "Vocaux/note.txt", "mtime": 1, "data": b"bonjour"},
-        {"name": "ancien.wav", "chemin": "Vocaux/ancien.wav", "mtime": 10, "data": audio},
-        {"name": "milieu.ogg", "chemin": "Vocaux/milieu.ogg", "mtime": 20, "data": b"ogg-pas-un-wav"},
-    ], ["Mamie"])
-    assert resultats[0]["prenom"] == "Mamie"
-    assert resultats[0]["ranges"] == 2
-    prises = {item["id"]: item["source"] for item in voix_famille.prises_de("Mamie")}
-    assert prises["prenom"] == "ancien.wav"
-    assert "bonjour" not in prises
-    assert prises["coucou"] == "recent.wav"
-    erreurs = voix_famille.compte_rendu("Mamie")["erreurs"]
-    assert erreurs[0]["fichier"] == "milieu.ogg"
-    assert erreurs[0]["ligne"] == "Bonjour Manon ! Que veux-tu faire aujourd'hui ?"
-    assert voix_famille.url_prise("Mamie", "prenom") == "/static/audio/personnes/mamie/prenom.wav"
-
-
-def test_un_dossier_par_personne(tmp_path, monkeypatch):
-    monkeypatch.setenv("MANON_PERSONNES_AUDIO", str(tmp_path))
-    audio = _wav()
-    resultats = voix_famille.importer("", [
-        {"name": "a.wav", "chemin": "Famille/Papa/a.wav", "mtime": 2, "data": audio},
-        {"name": "b.wav", "chemin": "Famille/Mamie/b.wav", "mtime": 1, "data": audio},
-    ])
-    noms = sorted((item["prenom"] for item in resultats), key=_key)
-    assert noms == ["Mamie", "Papa"]
-    assert voix_famille.prises_de("Papa")[0]["text"] == "C'est Papa !"
-
-
 def test_le_catalogue_prefere_la_voix_enregistree(tmp_path, monkeypatch):
     monkeypatch.setenv("MANON_PERSONNES_AUDIO", str(tmp_path))
-    voix_famille.importer("Mamie", [
-        {"name": "nom.wav", "chemin": "Mamie/nom.wav", "mtime": 1, "data": _wav()},
-    ])
+    _prete("Mamie", "prenom")
     from blueprints import voix as voix_module
     from services.personnes import voix_id
 
@@ -85,7 +48,7 @@ def _prete(prenom, *phrases):
     items = voix_famille._items(prenom)
     for phrase in phrases:
         items[phrase] = voix_famille._ecrire_wav(dossier, {"id": phrase, "text": phrase}, _wav(), "test", 0)
-    voix_famille._ecrire_manifest(prenom, items, [], [])
+    voix_famille._ecrire_manifest(prenom, items)
 
 
 def test_les_phrases_correspondent_a_ce_que_dit_l_app():
@@ -131,3 +94,24 @@ def test_compter_ne_melange_jamais_deux_voix(tmp_path, monkeypatch):
         assert lignes.pop("bravo")["url"] is None                  # pas enregistré : voix habituelle
         for clip in lignes.pop("counts") + lignes.pop("ya") + list(lignes.values()):
             assert "/papa/" in clip["url"]
+
+
+def test_une_fiche_par_personne(tmp_path, monkeypatch):
+    """Lien, photos et voix se rejoignent, même écrits autrement ; une voix sans lien reste là."""
+    monkeypatch.setenv("MANON_PERSONNES_AUDIO", str(tmp_path / "audio"))
+    monkeypatch.setenv("FAMILLE_URL", "https://photos.example")
+    base = tmp_path / "database.json"
+    base.write_text(json.dumps({
+        "photo": [{"id": 1, "path": "static/photos/a.jpg", "personnes": ["mamie", "Manon"]}],
+        "courrier": {"proches": [{"pid": "abc123", "nom": "Mamie", "jeton": "secret"}]},
+    }), encoding="utf-8")
+    monkeypatch.setattr("services.storage.database_path", lambda: str(base))
+    _prete("Mamie", "prenom", "bonjour", "n-1")
+    _prete("Papa", "merci")
+    from app import app
+    page = app.test_client().get("/admin/personnes").data.decode("utf-8")
+    assert page.count("<h2>Mamie</h2>") == 1 and "<h3>Mamie</h3>" not in page
+    assert "https://photos.example/p/secret" in page and "/static/photos/a.jpg" in page
+    assert "<strong>2/7</strong>" in page and "<strong>1/43</strong>" in page
+    assert "<h3>Papa</h3>" in page and "/audio/personnes/papa/merci.wav" in page
+    assert 'name="nom" value="Papa"' in page and 'value="Manon"' not in page     # c'est elle qui reçoit

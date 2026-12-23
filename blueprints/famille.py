@@ -9,9 +9,9 @@ message vocal de la personne, une fois écouté, se rejoue après son prénom.
 
 from flask import Blueprint, jsonify, render_template
 
-from blueprints.personnes import _photo_src
+from blueprints.personnes import _photo_src, visage_de
 from services.courrier import dernier_vocal, visages
-from services.personnes import _key, personnes_de, photos_with_person, prenoms_distincts
+from services.personnes import _key, prenoms_distincts
 from services.storage import load_db
 from services.voix_famille import prenoms_enregistres, url_prise
 
@@ -27,22 +27,15 @@ def proches(db):
         noms.setdefault(_key(nom), nom)
     for nom in prenoms_enregistres():
         noms.setdefault(_key(nom), nom)
-    choisies = visages(db)
-    for key, visage in choisies.items():
+    for key, visage in visages(db).items():
         noms.setdefault(key, visage["nom"])
     liste = []
     for key in sorted(noms):
         nom = noms[key]
-        photo = _photo_src(choisies.get(key))
-        # Sans photo de profil : plutôt une photo où la personne est seule, le cadre est au centre.
-        for item in sorted(photos_with_person(db, nom), key=lambda p: len(personnes_de(p))):
-            photo = photo or _photo_src(item)
-            if photo:
-                break
         vocal = dernier_vocal(db, nom)
         liste.append({
             "nom": nom,
-            "photo": photo,
+            "photo": visage_de(db, nom),
             "coucou": url_prise(nom, "coucou") or "",
             "message": {"url": _photo_src(vocal), "duree": vocal.get("duree") or 0} if vocal else None,
         })

@@ -2,6 +2,7 @@
 {% block title %}Classer les personnes{% endblock %}
 {% block heading %}Classer les personnes{% endblock %}
 {% block content %}
+<p><a href="{{ url_for('personnes.admin_personnes') }}">Retour aux proches</a></p>
 <p class="muted">Écris les prénoms et appuie sur Entrée : ils sont enregistrés et la photo suivante s'affiche. Glisse la photo vers la gauche, ou utilise la flèche droite, pour passer sans écrire. Un prénom déjà connu est reconnu même avec une autre majuscule, un accent, un espace ou un tiret.</p>
 
 {% if photos %}

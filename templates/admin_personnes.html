@@ -1,116 +1,125 @@
 {% extends 'admin_base.html' %}
-{% block title %}Personnes{% endblock %}
-{% block heading %}Personnes{% endblock %}
-{% block content %}
-<p>Les prénoms se saisissent photo par photo. <a href="{{ url_for('personnes.classer') }}">Classer</a> montre une grande photo : on écrit les prénoms, puis on glisse vers la suivante. Les majuscules, les accents, les espaces et les tirets ne créent pas un doublon.</p>
-<p class="admin-actions"><a class="btn primary" href="{{ url_for('personnes.classer') }}">Classer les photos</a></p>
+{% set page = 'proches' %}
+{% block title %}Les proches{% endblock %}
+{% block heading %}Proches et voix{% endblock %}
 
-<h2>Vocaux</h2>
-<p>Le plus simple : le lien de la personne (<a href="{{ url_for('courrier.admin_courrier') }}">Courrier des proches</a>). Elle y enregistre chaque phrase avec son bouton, et tout se range ici tout seul. L'app joue ces voix à la place de la voix habituelle ; dans Compter, seulement si les {{ total_compter }} phrases du jeu sont là.</p>
-<p>En secours, par WhatsApp : demande un vocal par ligne, dans cet ordre. Le premier dit le prénom (« C'est Mamie ! »). Ensuite, choisis le dossier où tu as enregistré ces vocaux : le plus ancien devient la première ligne, le suivant la deuxième, et ainsi de suite. Un dossier qui contient un sous-dossier par personne les range tous d'un coup.</p>
-<ol class="voix-lignes">
-    {% for ligne in lignes %}
-    <li>{{ ligne }}</li>
-    {% endfor %}
-</ol>
-<p class="admin-actions voix-import">
-    <label>Prénom <input type="text" id="voix-prenom" autocomplete="off" placeholder="Mamie"></label>
-    <button type="button" class="btn primary" id="voix-choisir">Choisir un dossier</button>
-    <span id="voix-status" class="muted"></span>
-</p>
-<input type="file" id="voix-dossier" webkitdirectory directory multiple hidden>
+{% macro visage(p) %}
+<span class="proche-visage" aria-hidden="true">{% if p.visage %}<img src="{{ p.visage }}" alt="" loading="lazy">{% else %}{{ p.nom[:1] }}{% endif %}</span>
+{% endmacro %}
 
-{% if people %}
-<div class="person-list">
-    {% for person in people %}
-    <article class="panel person-card">
-        <h2>{{ person.name }} <span class="muted">· {{ person.photos|length }} photo{{ 's' if person.photos|length != 1 else '' }}</span></h2>
-        <p class="admin-actions">
-            <button type="button" class="btn voix-dossier" data-prenom="{{ person.name }}">Choisir le dossier de {{ person.name }}</button>
-            <span class="muted">{{ person.rendu.ranges }} {{ 'vocal' if person.rendu.ranges == 1 else 'vocaux' }} sur {{ person.rendu.total }}</span>
-        </p>
-        {% if person.prises %}
-        <ul class="person-vocaux">
-            {% for prise in person.prises %}
-            <li>{{ prise.text }} <audio src="{{ prise.url }}" controls preload="none"></audio></li>
-            {% endfor %}
-        </ul>
-        {% endif %}
-        {% for erreur in person.rendu.erreurs %}
-        <p class="muted">{{ erreur.fichier }} n'a pas été rangé ({{ erreur.ligne }}) : {{ erreur.message }}</p>
+{% macro details(p) %}
+{% if p.prises %}
+<details>
+    <summary>Écouter sa voix ({{ p.prises|length }})</summary>
+    <ul class="person-vocaux">
+        {% for prise in p.prises %}
+        <li><audio src="{{ prise.url }}" controls preload="none"></audio> {{ prise.text }}</li>
         {% endfor %}
-        {% if person.rendu.en_trop %}
-        <p class="muted">{{ person.rendu.en_trop|length }} fichier{{ 's' if person.rendu.en_trop|length != 1 else '' }} en trop, non attribué{{ 's' if person.rendu.en_trop|length != 1 else '' }}.</p>
-        {% endif %}
-        <div class="person-photos">
-            {% for photo in person.photos %}
-                {% if photo.src %}
-                <img src="{{ photo.src }}" alt="{{ photo.title }}">
-                {% endif %}
-            {% endfor %}
-        </div>
-    </article>
+    </ul>
+</details>
+{% endif %}
+{% if p.photos %}
+<details>
+    <summary>{{ p.photos|length }} photo{{ 's' if p.photos|length > 1 }}</summary>
+    <div class="person-photos">
+        {% for photo in p.photos if photo.src %}
+        <img src="{{ photo.src }}" alt="{{ photo.title }}" loading="lazy">
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro voix(p) %}
+<ul class="proche-voix" aria-label="Voix de {{ p.nom }}">
+    {% for groupe in p.groupes %}
+    <li class="{{ 'est-complet' if groupe.faites == groupe.total }}">{{ groupe.titre }} <strong>{{ groupe.faites }}/{{ groupe.total }}</strong></li>
     {% endfor %}
-</div>
-{% else %}
-<p class="muted">Aucun prénom pour l'instant. Ouvre Photos et remplis la colonne Personnes, ou importe un dossier de vocaux.</p>
+</ul>
+{% endmacro %}
+
+{% block content %}
+{% include '_proches_onglets.html' %}
+<p class="muted">Chaque proche a son lien. Depuis son téléphone, il envoie photos, vidéos et vocaux à Manon, choisit sa photo de profil et enregistre les phrases que l'app dira avec sa voix. Tout se range ici tout seul. Dans le jeu Compter, Manon n'entend sa voix que si toutes les phrases du jeu sont là.</p>
+{% include '_courrier_etat.html' %}
+
+{% if a_publier and avec_lien and not manque %}
+<p class="muted">Un changement n'est pas encore arrivé sur Cloudflare. Les nouveaux liens marcheront après le prochain passage.</p>
 {% endif %}
 
-<p class="admin-actions"><a class="btn" href="{{ url_for('admin_process', category='photo') }}">Modifier dans Photos</a></p>
+<div class="person-list">
+    {% for p in avec_lien %}
+    <article class="panel proche">
+        {{ visage(p) }}
+        <div class="proche-corps">
+            <h2>{{ p.nom }}</h2>
+            {% if p.lien %}
+            <div class="proche-lien">
+                <input type="text" readonly value="{{ p.lien }}" aria-label="Lien de {{ p.nom }}">
+                <button type="button" class="btn primary" data-copier>Copier</button>
+            </div>
+            {% else %}
+            <p class="muted">Le lien s'affichera quand FAMILLE_URL sera rempli.</p>
+            {% endif %}
+            {{ voix(p) }}
+            {{ details(p) }}
+            <details>
+                <summary>Réglages du lien</summary>
+                <div class="admin-actions">
+                    <form method="post" action="{{ url_for('courrier.changer_proche', pid=p.pid, quoi='lien') }}" data-confirmer="L'ancien lien de {{ p.nom }} ne marchera plus.">
+                        <button type="submit" class="btn">Changer le lien</button>
+                    </form>
+                    {% if p.visage_choisi %}
+                    <form method="post" action="{{ url_for('courrier.changer_proche', pid=p.pid, quoi='visage') }}" data-confirmer="La photo de profil de {{ p.nom }} sera effacée.">
+                        <button type="submit" class="btn">Retirer sa photo de profil</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('courrier.changer_proche', pid=p.pid, quoi='retirer') }}" data-confirmer="{{ p.nom }} ne pourra plus rien envoyer.">
+                        <button type="submit" class="btn danger">Couper le lien</button>
+                    </form>
+                </div>
+            </details>
+        </div>
+    </article>
+    {% else %}
+    <p class="muted">Aucun lien pour l'instant.</p>
+    {% endfor %}
+</div>
+
+<form method="post" action="{{ url_for('courrier.ajouter') }}" class="panel proche-ajout">
+    <label for="nom">Ajouter un proche</label>
+    <input type="text" id="nom" name="nom" maxlength="40" required placeholder="Mamie" autocomplete="off">
+    <button type="submit" class="btn primary">Créer son lien</button>
+    <p class="muted">Écris le prénom comme sur les photos. Un enfant sans téléphone a aussi son lien : envoie-le à son parent, qui choisira en haut de la page qui écrit à Manon.</p>
+</form>
+
+<h2>Sur les photos, sans lien</h2>
+<p class="muted">Les prénoms s'écrivent sur les photos. Un prénom en trop ou mal écrit se corrige au même endroit.</p>
+<p class="admin-actions">
+    <a class="btn" href="{{ url_for('personnes.classer') }}">Classer les photos</a>
+    <a class="btn" href="{{ url_for('admin_process', category='photo') }}">Modifier dans Photos</a>
+</p>
+<div class="proches-sans-lien">
+    {% for p in sans_lien %}
+    <article class="panel proche">
+        {{ visage(p) }}
+        <div class="proche-corps">
+            <h3>{{ p.nom }}</h3>
+            {% if p.prises %}{{ voix(p) }}{% endif %}
+            {{ details(p) }}
+        </div>
+        {% if p.lien_possible %}
+        <form method="post" action="{{ url_for('courrier.ajouter') }}">
+            <input type="hidden" name="nom" value="{{ p.nom }}">
+            <button type="submit" class="btn">Créer son lien</button>
+        </form>
+        {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">Personne.</p>
+    {% endfor %}
+</div>
 {% endblock %}
 {% block scripts %}
-<script>
-(function () {
-    var input = document.getElementById("voix-dossier");
-    var status = document.getElementById("voix-status");
-    var choisi = "";
-    var audio = { ogg: 1, opus: 1, wav: 1, mp3: 1, m4a: 1, webm: 1, aac: 1, mpeg: 1, mpga: 1 };
-
-    function ouvrir(prenom) {
-        choisi = prenom || "";
-        input.value = "";
-        input.click();
-    }
-
-    document.getElementById("voix-choisir").addEventListener("click", function () {
-        ouvrir((document.getElementById("voix-prenom").value || "").trim());
-    });
-    Array.prototype.forEach.call(document.querySelectorAll(".voix-dossier"), function (button) {
-        button.addEventListener("click", function () {
-            ouvrir(button.getAttribute("data-prenom") || "");
-        });
-    });
-
-    input.addEventListener("change", function () {
-        var files = Array.prototype.filter.call(input.files || [], function (file) {
-            var ext = (file.name || "").split(".").pop().toLowerCase();
-            return audio[ext];
-        });
-        if (!files.length) {
-            status.textContent = "Ce dossier ne contient pas de vocal.";
-            return;
-        }
-        var data = new FormData();
-        data.append("prenom", choisi);
-        files.forEach(function (file) {
-            data.append("vocaux", file, file.name);
-            data.append("mtime", String(file.lastModified || 0));
-            data.append("chemin", file.webkitRelativePath || file.name);
-        });
-        status.textContent = "Rangement des vocaux…";
-        fetch("/admin/personnes/vocaux", { method: "POST", body: data })
-            .then(function (response) { return response.json().then(function (body) {
-                return { ok: response.ok, body: body };
-            }); })
-            .then(function (result) {
-                if (!result.ok || !result.body || !result.body.success) {
-                    status.textContent = (result.body && (result.body.error || result.body.resume)) || "Pas rangé";
-                    return;
-                }
-                window.location.reload();
-            })
-            .catch(function () { status.textContent = "Pas rangé"; });
-    });
-})();
-</script>
+<script src="{{ url_for('static', filename='js/admin_proches.js', v=asset_v('js/admin_proches.js')) }}"></script>
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Le panneau admin partage une seule barre, et Personnes est une page."""
+"""Le panneau admin partage une seule barre, et les proches, leurs envois et les voix se suivent."""
 
 def test_admin_pages_share_the_panel():
     from app import app
@@ -7,7 +7,8 @@ def test_admin_pages_share_the_panel():
     hub = client.get("/admin")
     assert hub.status_code == 200
     accueil = hub.data.decode("utf-8")
-    assert "Personnes" in accueil
+    assert "Proches et voix" in accueil
+    assert "/admin/courrier" not in accueil and "/admin/voix" not in accueil      # une seule carte
     assert "Bulles" in accueil
     assert "Configurer les Jeux" not in accueil
     assert "Enregistrer la voix" not in accueil
@@ -19,6 +20,7 @@ def test_admin_pages_share_the_panel():
         "/admin/puzzle",
         "/admin/planning",
         "/admin/games",
+        "/admin/courrier",
         "/admin/voix",
         "/admin/process/photo",
         "/admin/process/writing",
@@ -32,6 +34,12 @@ def test_admin_pages_share_the_panel():
         assert "maison-btn" not in text, path
         assert "OnigiriX" not in text, path
         assert "voix.js" not in text, path
+
+    for path in ("/admin/personnes", "/admin/courrier", "/admin/voix"):
+        page = client.get(path).data.decode("utf-8")
+        assert page.count('aria-current="page"') == 1, path
+        for autre in ("/admin/personnes", "/admin/courrier", "/admin/voix"):
+            assert 'href="{}"'.format(autre) in page, path
 
     photos = client.get("/admin/process/photo").data.decode("utf-8")
     assert "colonne" in photos

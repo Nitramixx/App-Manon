@@ -197,7 +197,7 @@ def test_liens_des_proches(cloud):
     jeton = courrier.proches(storage.load_db())[1]["jeton"]
     assert cloud.proches[1]["empreinte"] == hashlib.sha256(jeton.encode()).hexdigest()
     assert jeton not in json.dumps(cloud.proches)                        # le jeton reste sur le PC
-    page = client.get("/admin/courrier").data.decode("utf-8")
+    page = client.get("/admin/personnes").data.decode("utf-8")
     assert "https://photos.example/p/" + jeton in page
 
     client.post("/admin/courrier/proche/{}/lien".format(PID))
@@ -368,20 +368,26 @@ def test_une_phrase_pretee_ne_touche_pas_aux_autres(cloud, tmp_path):
         handle.setsampwidth(2)
         handle.setframerate(8000)
         handle.writeframes(b"\x00\x10" * 4000)
-    voix_famille.importer("Mamie", [{"name": n, "mtime": i, "data": flux.getvalue()}
-                                    for i, n in enumerate(["a.wav", "b.wav"])])
+    # Un manifeste d'avant, rangé par l'ancien import d'un dossier WhatsApp.
+    dossier = tmp_path / "audio" / "mamie"
+    dossier.mkdir(parents=True)
+    for nom in ("prenom", "bonjour"):
+        (dossier / (nom + ".wav")).write_bytes(flux.getvalue())
+    (dossier / "manifest.json").write_text(json.dumps({
+        "prenom": "Mamie", "slug": "mamie", "erreurs": [{"fichier": "x.ogg", "ligne": "l", "message": "m"}],
+        "en_trop": ["y.ogg"], "items": {nom: {"text": nom, "file": nom + ".wav", "source": "a.ogg", "mtime": 1}
+                                        for nom in ("prenom", "bonjour")}}), encoding="utf-8")
+    page = _client().get("/admin/personnes")
+    assert page.status_code == 200 and "/audio/personnes/mamie/bonjour.wav" in page.data.decode()
     cloud.envoyer(_id(1), _son(tmp_path, "c.m4a", 1), type_="audio/mp4", genre="vocal", ligne="coucou")
     silence = _media(tmp_path, "s.m4a", "-f", "lavfi", "-i", "anullsrc", "-t", "1")
     cloud.envoyer(_id(2), silence, type_="audio/mp4", genre="vocal", ligne="prenom")
     courrier.relever()
     assert [p["id"] for p in voix_famille.prises_de("Mamie")] == ["prenom", "bonjour", "coucou"]
-    assert voix_famille.compte_rendu("Mamie")["ranges"] == 3
+    assert voix_famille.avancement(voix_famille.prises_de("Mamie"))[0]["faites"] == 3
     assert cloud.etats[_id(1)]["recu"] and cloud.etats[_id(2)]["illisible"]
     assert cloud.etats[_id(1)]["ligne"] == "coucou" and cloud.etats[_id(2)]["ligne"] == "prenom"
     assert _client().get("/api/courrier").get_json()["lettre"] is None       # ce n'est pas une lettre
-    # Un nouvel import plus court garde le reste.
-    voix_famille.importer("Mamie", [{"name": "d.wav", "mtime": 1, "data": flux.getvalue()}])
-    assert len(voix_famille.prises_de("Mamie")) == 3
 
 
 def test_cle_absente_sur_cloudflare(cloud):
@@ -406,7 +412,7 @@ def test_la_photo_de_profil_remplace_celle_de_l_album(cloud, tmp_path):
     assert not premiere.exists() and visages(storage.load_db())[0]["photo"].endswith(_id(2) + ".jpg")
 
     client = _client()
-    assert "visage-{}.jpg".format(_id(2)) in client.get("/admin/courrier").data.decode()
+    assert "visage-{}.jpg".format(_id(2)) in client.get("/admin/personnes").data.decode()
     client.post("/admin/courrier/proche/{}/visage".format(PID))
     courrier.relever()
     assert visages(storage.load_db())[0]["photo"] == "/static/photos/a.jpg"

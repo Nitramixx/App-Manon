@@ -1,63 +1,51 @@
 {% extends 'admin_base.html' %}
-{% block title %}Voix{% endblock %}
-{% block heading %}Voix{% endblock %}
+{% set page = 'voix' %}
+{% block title %}La voix de l'app{% endblock %}
+{% block heading %}Proches et voix{% endblock %}
 {% block content %}
+{% include '_proches_onglets.html' %}
 {% if not mistral_ok %}
-<p class="flash error">Clé Mistral absente dans .env — le clonage et la génération sont indisponibles hors ligne.</p>
+<p class="flash error">Clé Mistral absente dans .env : l'app ne peut ni imiter une voix, ni générer de nouvelles phrases. Celles déjà générées marchent.</p>
 {% endif %}
 
-<div class="panel">
-  <p>Deux outils, deux usages. Une seule voix est active : c'est elle que Manon entend.</p>
-  <p class="admin-actions">
-    <a class="btn primary" href="{{ url_for('admin_extra.voice_record') }}">Enregistrer les phrases</a>
-    <a class="btn" href="{{ url_for('admin_extra.voice_new') }}">Ajouter une voix</a>
-    <form class="inline" method="post" action="{{ url_for('admin_extra.voice_default') }}">
-      <button class="btn" type="submit">Générer la voix par défaut</button>
-    </form>
-  </p>
-  <p class="muted">Enregistrer les phrases : tu lis chaque texte, et cette prise remplace la voix automatique. Ajouter une voix : un extrait d'environ 30 secondes, Mistral imite cette voix et génère toutes les phrases.</p>
-</div>
+<p>Cette voix dit tout ce que les proches n'enregistrent pas : les lettres, les mots, les menus, les consignes des jeux et « Mamie t'a envoyé une photo ! ». Elle dit aussi les autres phrases tant qu'aucun proche ne les a enregistrées.</p>
 
-<table class="admin-table">
-  <thead>
-    <tr>
-      <th>Nom</th>
-      <th>Créée</th>
-      <th>Expire</th>
-      <th>Génération</th>
-      <th>Active</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for voice in voices %}
-    <tr>
-      <td>
-        <a href="{{ url_for('admin_extra.voice_detail', slug=voice.slug) }}">{{ voice.name }}</a>
-        <div class="muted">{{ voice.slug }} · {{ voice.voice_id }}</div>
-      </td>
-      <td>{{ voice.created_at or '—' }}</td>
-      <td>{{ voice.expires_at or '—' }}</td>
-      <td>
-        {{ voice.progress.ok }}/{{ voice.progress.total }}
-        {% if voice.progress.running %}<span class="badge">en cours</span>{% endif %}
-      </td>
-      <td>{% if voice.active %}oui{% else %}non{% endif %}</td>
-      <td class="admin-actions">
-        <form method="post" action="{{ url_for('admin_extra.voice_activate', slug=voice.slug) }}">
-          <button type="submit">Activer</button>
-        </form>
-        <form method="post" action="{{ url_for('admin_extra.voice_regen', slug=voice.slug) }}">
-          <button type="submit">Régénérer</button>
-        </form>
-        {% if voice.slug != 'defaut' %}
-        <form method="post" action="{{ url_for('admin_extra.voice_delete', slug=voice.slug) }}" onsubmit="return confirm('Supprimer cette voix ?');">
-          <button type="submit" class="danger">Supprimer</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+{% for voice in voices %}
+<article class="panel voix-app{% if voice.active %} est-active{% endif %}">
+  <div>
+    <h2>{{ voice.name }} {% if voice.active %}<span class="badge">Manon l'entend</span>{% endif %}</h2>
+    <p class="muted">{{ voice.progress.ok }} phrases prêtes sur {{ voice.progress.total }}{% if voice.progress.running %}, génération en cours{% endif %}{% if voice.expires_at %} · expire le {{ voice.expires_at[:10] }}{% endif %}</p>
+  </div>
+  <div class="admin-actions">
+    {% if not voice.active %}
+    <form method="post" action="{{ url_for('admin_extra.voice_activate', slug=voice.slug) }}">
+      <button type="submit">Choisir cette voix</button>
+    </form>
+    {% endif %}
+    {% if voice.slug == 'defaut' and mistral_ok and voice.progress.ok < voice.progress.total and not voice.progress.running %}
+    <form method="post" action="{{ url_for('admin_extra.voice_default') }}">
+      <button type="submit">Générer ce qui manque</button>
+    </form>
+    {% endif %}
+    <a class="btn" href="{{ url_for('admin_extra.voice_detail', slug=voice.slug) }}">Écouter et corriger</a>
+    {% if voice.slug != 'defaut' and not voice.active %}
+    <form method="post" action="{{ url_for('admin_extra.voice_delete', slug=voice.slug) }}" onsubmit="return confirm('Supprimer cette voix ?');">
+      <button type="submit" class="danger">Supprimer</button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+
+<h2>Changer ce qu'elle dit</h2>
+<div class="hub-grid">
+  <a class="hub-card" href="{{ url_for('admin_extra.voice_record') }}">
+    <strong>Enregistrer les phrases</strong>
+    <span>Tu lis une phrase au micro, et ta prise remplace celle de la voix choisie.</span>
+  </a>
+  <a class="hub-card" href="{{ url_for('admin_extra.voice_new') }}">
+    <strong>Ajouter une voix</strong>
+    <span>À partir d'un extrait d'environ 30 secondes, Mistral imite cette voix et génère toutes les phrases.</span>
+  </a>
+</div>
 {% endblock %}

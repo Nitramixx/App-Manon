@@ -110,6 +110,11 @@ def etat():
     return dict(_etat)
 
 
+def sante():
+    """Ce qui empêche le courrier d'arriver, pour l'admin (templates/_courrier_etat.html)."""
+    return {"manque": config()[2], "etat": etat(), "heic_ok": HEIC_OK, "ffmpeg_ok": bool(conversion.ffmpeg_exe())}
+
+
 def _photos_dir():
     return os.path.join(BASE_DIR, "static", "photos")
 

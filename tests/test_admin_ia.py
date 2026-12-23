@@ -31,11 +31,11 @@ def app():
     return application
 
 
-def test_voices_live_under_main_admin(app, tmp_path, monkeypatch):
+def test_voices_live_under_main_admin(tmp_path, monkeypatch):
     monkeypatch.setenv("MANON_DATABASE", str(tmp_path / "database.json"))
     (tmp_path / "database.json").write_text("{}", encoding="utf-8")
-    client = app.test_client()
-    response = client.get("/admin/voix")
+    from app import app
+    response = app.test_client().get("/admin/voix")
     assert response.status_code == 200
     assert b"Ajouter une voix" in response.data
 

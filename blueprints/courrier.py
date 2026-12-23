@@ -1,4 +1,4 @@
-"""Le courrier de Manon : photos, vidéos et vocaux reçus, cœur, et page d'admin des liens des proches."""
+"""Le courrier de Manon : photos, vidéos et vocaux reçus, cœur, et ce que l'admin peut y faire."""
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
@@ -9,7 +9,6 @@ from services.audio_catalog import active_slug, resolve_audio
 from services.devoilement import en_preparation
 from services.personnes import _key, prenoms_distincts
 from services.storage import load_db
-from services.voix_famille import ffmpeg_exe
 
 courrier_bp = Blueprint("courrier", __name__)
 
@@ -94,23 +93,12 @@ def marquer(envoi_id, quoi):
 
 @courrier_bp.route("/admin/courrier")
 def admin_courrier():
-    db = load_db()
-    url, _cle, manque = courrier.config()
-    liste = courrier.proches(db)
-    deja = {_key(p["nom"]) for p in liste}
-    choisies = courrier.visages(db)
-    lettres = sorted(courrier.recues(db), key=lambda p: p["envoi"].get("date") or 0, reverse=True)
+    """Ce qui est arrivé. Les liens sont sur la fiche de chaque personne (blueprints/personnes.py)."""
+    lettres = sorted(courrier.recues(load_db()), key=lambda p: p["envoi"].get("date") or 0, reverse=True)
     return render_template(
         "admin_courrier.html",
-        manque=manque,
-        etat=courrier.etat(),
-        heic_ok=courrier.HEIC_OK,
-        a_publier=(db.get("courrier") or {}).get("a_publier"),
-        proches=[dict(p, lien="" if "FAMILLE_URL" in manque else courrier.lien(p),
-                      visage=_photo_src(choisies.get(_key(p["nom"])))) for p in liste],
-        idees=[nom for nom in prenoms_distincts(db) if _key(nom) not in deja],
-        ffmpeg_ok=bool(ffmpeg_exe()),
         lettres=[dict(p, src=_photo_src(p), genre=courrier.genre_de(p)) for p in lettres],
+        **courrier.sante(),
     )
 
 
@@ -120,7 +108,7 @@ def _retour(action, message):
         flash(message, "ok")
     except ValueError as exc:
         flash(str(exc), "error")
-    return redirect(url_for("courrier.admin_courrier"))
+    return redirect(url_for("personnes.admin_personnes"))
 
 
 @courrier_bp.route("/admin/courrier/proche", methods=["POST"])
@@ -153,4 +141,5 @@ def retirer(envoi_id):
 def relever():
     ok, message = courrier.relever()
     flash(message, "ok" if ok else "error")
-    return redirect(url_for("courrier.admin_courrier"))
+    page = "personnes.admin_personnes" if request.form.get("page") == "proches" else "courrier.admin_courrier"
+    return redirect(url_for(page))

@@ -3,7 +3,17 @@
 {% block top %}{% endblock %}
 {% block heading %}Administration{% endblock %}
 {% block content %}
-<p class="muted">Tout se règle ici. La voix que Manon entend se choisit dans Voix. Les prénoms sur les photos se retrouvent dans Personnes.</p>
+<p class="muted">Tout se règle ici.</p>
+
+<section class="hub-section">
+    <h2>Famille</h2>
+    <div class="hub-grid">
+        <a class="hub-card" href="{{ url_for('personnes.admin_personnes') }}">
+            <strong>Proches et voix</strong>
+            <span>Le lien de chaque proche, sa voix, ce qu'il a envoyé, et la voix de l'app.</span>
+        </a>
+    </div>
+</section>
 
 <section class="hub-section">
     <h2>Contenus</h2>
@@ -19,14 +29,6 @@
         <a class="hub-card" href="{{ url_for('admin_process', category='photo') }}">
             <strong>Photos</strong>
             <span>Fichiers, thèmes, et les prénoms écrits sur chaque photo.</span>
-        </a>
-        <a class="hub-card" href="{{ url_for('personnes.admin_personnes') }}">
-            <strong>Personnes</strong>
-            <span>Les prénoms déjà posés sur les photos. On peut les classer une photo à la fois.</span>
-        </a>
-        <a class="hub-card" href="{{ url_for('courrier.admin_courrier') }}">
-            <strong>Courrier des proches</strong>
-            <span>Un lien par personne pour envoyer photos, vidéos et vocaux à Manon depuis un téléphone.</span>
         </a>
         <a class="hub-card" href="{{ url_for('admin_process', category='story') }}">
             <strong>Histoires</strong>
@@ -65,16 +67,6 @@
         <a class="hub-card" href="{{ url_for('admin_games') }}">
             <strong>Bulles</strong>
             <span>Afficher ou non l'indice de visée.</span>
-        </a>
-    </div>
-</section>
-
-<section class="hub-section">
-    <h2>Voix</h2>
-    <div class="hub-grid">
-        <a class="hub-card" href="{{ url_for('admin_extra.voices') }}">
-            <strong>Voix</strong>
-            <span>Choisir la voix active. Deux outils dedans : lire chaque phrase au micro, ou faire imiter une voix à partir d'un extrait.</span>
         </a>
     </div>
 </section>

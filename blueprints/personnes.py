@@ -1,18 +1,11 @@
-"""Admin : prénoms des personnes sur une photo, et leurs vocaux."""
+"""Admin : les proches (lien, voix, photos), et les prénoms écrits sur chaque photo."""
 
-from flask import Blueprint, flash, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request
 
+from services import courrier
 from services.personnes import _key, parse_prenoms, personnes_de, photos_with_person, prenoms_distincts
 from services.storage import load_db, update_db
-from services.voix_famille import (
-    LIGNES_COMPTER,
-    compte_rendu,
-    importer,
-    lignes_affichees,
-    prenoms_enregistres,
-    prises_de,
-    resume,
-)
+from services.voix_famille import avancement, prenoms_enregistres, prises_de
 
 personnes_bp = Blueprint("personnes", __name__)
 
@@ -24,60 +17,51 @@ def _photo_src(photo):
     return "/" + path
 
 
-def _fiche(db, name):
-    photos = []
-    for photo in photos_with_person(db, name):
-        photos.append({
-            "src": _photo_src(photo),
-            "title": str(photo.get("title") or ""),
-        })
+def visage_de(db, nom):
+    """La photo de profil choisie par la personne, sinon une photo de l'album."""
+    photo = _photo_src(courrier.visages(db).get(_key(nom)))
+    # Sans photo de profil : plutôt une photo où la personne est seule, le cadre est au centre.
+    for item in sorted(photos_with_person(db, nom), key=lambda p: len(personnes_de(p))):
+        photo = photo or _photo_src(item)
+        if photo:
+            break
+    return photo
+
+
+def _fiche(db, nom, proche, lien_pret):
+    prises = prises_de(nom)
     return {
-        "name": name,
-        "photos": photos,
-        "prises": prises_de(name),
-        "rendu": compte_rendu(name),
+        "nom": nom,
+        "pid": proche["pid"] if proche else "",
+        "lien": courrier.lien(proche) if proche and lien_pret else "",
+        "lien_possible": _key(nom) != "manon",      # c'est elle qui reçoit
+        "visage": visage_de(db, nom),
+        "visage_choisi": bool(courrier.visages(db).get(_key(nom))),
+        "photos": [{"src": _photo_src(photo), "title": str(photo.get("title") or "")}
+                   for photo in photos_with_person(db, nom)],
+        "prises": prises,
+        "groupes": avancement(prises),
     }
 
 
 @personnes_bp.route("/admin/personnes")
 def admin_personnes():
+    """Une fiche par personne : son lien, sa voix, ses photos."""
     db = load_db()
-    by_key = {}
-    for name in prenoms_distincts(db):
-        by_key[_key(name)] = _fiche(db, name)
-    for name in prenoms_enregistres():
-        by_key.setdefault(_key(name), _fiche(db, name))
-    people = [by_key[key] for key in sorted(by_key, key=lambda item: item)]
+    _url, _cle, manque = courrier.config()
+    liens = {_key(p["nom"]): p for p in courrier.proches(db)}
+    noms = {}
+    for nom in ([p["nom"] for p in liens.values()] + prenoms_distincts(db) + prenoms_enregistres()
+                + [visage["nom"] for visage in courrier.visages(db).values()]):
+        noms.setdefault(_key(nom), nom)
+    fiches = [_fiche(db, noms[cle], liens.get(cle), "FAMILLE_URL" not in manque) for cle in sorted(noms)]
     return render_template(
         "admin_personnes.html",
-        people=people,
-        lignes=lignes_affichees(),
-        total_compter=len(LIGNES_COMPTER),
+        avec_lien=[fiche for fiche in fiches if fiche["pid"]],
+        sans_lien=[fiche for fiche in fiches if not fiche["pid"]],
+        a_publier=(db.get("courrier") or {}).get("a_publier"),
+        **courrier.sante(),
     )
-
-
-@personnes_bp.route("/admin/personnes/vocaux", methods=["POST"])
-def importer_vocaux():
-    uploads = request.files.getlist("vocaux")
-    mtimes = request.form.getlist("mtime")
-    chemins = request.form.getlist("chemin")
-    entrees = []
-    for index, upload in enumerate(uploads):
-        if not upload or not upload.filename:
-            continue
-        entrees.append({
-            "name": upload.filename,
-            "chemin": chemins[index] if index < len(chemins) else upload.filename,
-            "mtime": mtimes[index] if index < len(mtimes) else 0,
-            "data": upload.read(),
-        })
-    try:
-        resultats = importer(request.form.get("prenom"), entrees, prenoms_distincts(load_db()))
-    except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
-    message = resume(resultats)
-    flash(message)
-    return jsonify({"success": True, "resume": message})
 
 
 @personnes_bp.route("/admin/personnes/classer")
